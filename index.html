@@ -29,6 +29,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 dialog{border:1px solid var(--ln);background:var(--card);color:var(--tx);border-radius:16px;padding:20px;width:min(420px,92vw)}dialog::backdrop{background:rgba(0,0,0,.6)}
 .act{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#111827;border:1px solid var(--ln);padding:10px 16px;border-radius:10px;display:none;z-index:50}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--ln);font-size:15px}.kv span:first-child{color:var(--mu)}.kv b{text-align:right;font-weight:600}#cards .prog{height:12px;margin:4px 0 10px}
 </style></head><body>
 <div id="login"><div class="box"><h1>🔒 My Finances</h1><p class="sm">Private. Sign in with the owner's Google account.</p><button class="p" id="bLogin">Sign in with Google</button><p id="lm" class="neg sm"></p></div></div>
 <div id="app" class="w">
@@ -47,7 +48,7 @@ dialog{border:1px solid var(--ln);background:var(--card);color:var(--tx);border-
 
 <div class="sec" id="t_ln"><div class="row"><h2>Loans payable</h2><button class="p" id="bLoan">+ Add loan</button></div><div class="grid" id="lsum" style="margin-bottom:12px"></div><div class="grid" id="loans"></div></div>
 
-<div class="sec" id="t_cc"><div class="row"><h2>Credit cards</h2><button class="p" id="bCard">+ Add card</button></div><div class="grid" id="cards"></div>
+<div class="sec" id="t_cc"><div class="row"><h2>Credit cards</h2><button class="p" id="bCard">+ Add card</button></div><div class="grid" id="cards" style="grid-template-columns:repeat(auto-fill,minmax(340px,1fr))"></div>
 <div class="panel" style="margin-top:14px"><h2 style="margin-bottom:10px">Bills &amp; payments</h2><div class="tw"><table><thead><tr><th>Card</th><th>Due</th><th>Amount due</th><th>Paid</th><th>Status</th><th></th></tr></thead><tbody id="bills"></tbody></table></div></div></div>
 <div class="sec" id="t_rc"><div class="row"><h2>Monthly recurring payments</h2><button class="p" id="bRec">+ Add monthly payment</button></div><div class="grid" id="rsum" style="margin-bottom:12px"></div><div class="grid" id="recs"></div></div>
 <div class="sec" id="t_sm"><div class="row"><h2>Monthly summary</h2><input type="month" id="mon" style="width:170px"></div><div class="grid" id="sumc" style="margin-bottom:12px"></div><div class="charts"><div class="panel"><h2>Spending by category</h2><div class="cb"><canvas id="catc"></canvas></div></div><div class="panel"><h2>Last 6 months (in vs out)</h2><div class="cb"><canvas id="mc"></canvas></div></div></div></div>
@@ -147,12 +148,14 @@ $('bCard').onclick=()=>guard()&&cardDlg();
 const cutAt=(c,n)=>addM(ds(new Date()).slice(0,8)+pad(c.cutoff),n);
 const dueOf=(cut,w)=>{const d=new Date(cut+'T00:00:00');d.setDate(d.getDate()+w);return ds(d)};
 const lastCut=c=>days(cutAt(c,0))<=0?cutAt(c,0):cutAt(c,-1);
-const cinfo=c=>{if(!c.cutoff)return'Click Edit to set the cutoff day and payment window';const l=lastCut(c),n=l===cutAt(c,0)?cutAt(c,1):cutAt(c,0);
- return`Cutoff day ${c.cutoff} • ${c.window}-day payment window<br>Latest cutoff ${fd(l)} → due ${fd(dueOf(l,c.window))}<br>Next cutoff ${fd(n)} → due ${fd(dueOf(n,c.window))}`};
+const cinfo=c=>{if(!c.cutoff)return'<div class="kv"><span>Setup needed</span><b>Click Edit to set cutoff day and window</b></div>';
+ const l=lastCut(c),n=l===cutAt(c,0)?cutAt(c,1):cutAt(c,0),o=r2(S.bills.filter(b=>b.cardId===c.id).reduce((x,b)=>x+Math.max(0,b.amount-b.paid),0)),lim=c.limit||0,pc=lim?Math.min(100,o/lim*100):0,kv=(a,b)=>`<div class="kv"><span>${a}</span><b>${b}</b></div>`;
+ return(lim?`<div class="prog"><i style="width:${pc}%;background:${pc>80?'var(--r)':pc>50?'var(--y)':'var(--g)'}"></i></div>`+kv('Credit limit',money(lim))+kv('Unpaid statements',money(o))+kv('Available credit',money(r2(lim-o))):kv('Credit limit','Not set (use Edit)'))
+ +kv('Cutoff date','Day '+c.cutoff+' of each month')+kv('Payment window',c.window+' days after cutoff')+kv('Latest cutoff → due',fd(l)+' → <span style="color:var(--y)">'+fd(dueOf(l,c.window))+'</span>')+kv('Next cutoff → due',fd(n)+' → '+fd(dueOf(n,c.window)))};
 async function cardDlg(id){const c=typeof id==='string'?S.cards.find(x=>x.id===id):null;
- const v=await ask(c?'Edit credit card':'New credit card','Identified by bank + last 4 digits',[{k:'b',l:'Bank',t:'text',v:c?.bank,p:'e.g. BDO'},{k:'l',l:'Last 4 digits',t:'text',v:c?.last4,p:'1234'},{k:'c',l:'Statement cutoff day of month (1-31)',t:'number',v:c?.cutoff},{k:'w',l:'Payment window (days after cutoff)',t:'number',v:c?.window,p:'e.g. 20'}]);if(!v)return;
+ const v=await ask(c?'Edit credit card':'New credit card','Identified by bank + last 4 digits',[{k:'b',l:'Bank',t:'text',v:c?.bank,p:'e.g. BDO'},{k:'l',l:'Last 4 digits',t:'text',v:c?.last4,p:'1234'},{k:'c',l:'Statement cutoff day of month (1-31)',t:'number',v:c?.cutoff},{k:'w',l:'Payment window (days after cutoff)',t:'number',v:c?.window,p:'e.g. 20'},{k:'m',l:'Credit limit (₱, optional)',t:'number',v:c?.limit||'',p:'e.g. 50000'}]);if(!v)return;
  const cu=parseInt(v.c),w=parseInt(v.w);if(!v.b||!/^\d{4}$/.test(v.l)||!(cu>=1&&cu<=31)||!(w>=0&&w<=90))return toast('Enter the bank, 4 digits, a cutoff day (1-31) and window days (0-90)');
- const o={bank:v.b,last4:v.l,cutoff:cu,window:w};run(()=>c?C('finance_cards').doc(id).update(o):C('finance_cards').add({...o,createdAt:Date.now()}))}
+ const o={bank:v.b,last4:v.l,cutoff:cu,window:w,limit:v.m?Math.max(0,num(v.m)||0):0};run(()=>c?C('finance_cards').doc(id).update(o):C('finance_cards').add({...o,createdAt:Date.now()}))}
 async function billDlg(id){const c=S.cards.find(x=>x.id===id);if(!c)return;if(!c.cutoff)return toast('Edit this card first to set its cutoff day and payment window');
  const v=await ask('Add bill',cl(c).replace(/<[^>]*>/g,'')+' • due = cutoff + '+c.window+' days',[{k:'c',l:'Statement cutoff date',t:'date',v:lastCut(c)},{k:'a',l:'Amount due (₱)',t:'number'},{k:'d',l:'Due date (leave blank to calculate)',t:'date'}]);if(!v)return;
  const a=num(v.a);if(!(a>0)||!v.c)return toast('Enter the cutoff date and amount');
@@ -235,7 +238,7 @@ function render(){bump();
   <div class="sm">Paid ${money(i.paid)} (${pc.toFixed(0)}%) • ${i.n} payment${i.n===1?'':'s'}</div><div class="big">${money(i.rem)} <span class="sm">left</span></div>
   ${i.rem>0?`<div class="sm">Next due ${fd(i.next)} ${badge(i.next)}</div><div class="sm">${i.left} month${i.left===1?'':'s'} to go • done by <b>${fm(i.end)}</b></div>`:'<span class="b g">Fully paid 🎉</span>'}
   <div class="bar" style="margin-top:10px">${btn('lpay',l.id,'Record payment','g')}${btn('ledit',l.id,'Edit')}${btn('ldel',l.id,'🗑')}</div></div>`}).join(''):'<div class="empty" style="grid-column:1/-1">No loans yet.</div>';
- $('cards').innerHTML=S.cards.length?S.cards.map(c=>`<div class="card"><h3>💳 ${cl(c)}</h3><div class="sm">${cinfo(c)}</div><div class="bar" style="margin-top:10px">${btn('bill',c.id,'+ Add bill','p')}${btn('cedit',c.id,'Edit')}${btn('cdel',c.id,'🗑')}</div></div>`).join(''):'<div class="empty" style="grid-column:1/-1">No cards yet.</div>';
+ $('cards').innerHTML=S.cards.length?S.cards.map(c=>`<div class="card" style="--c:#ec4899;padding:20px"><h3 style="font-size:22px;margin-bottom:10px">💳 ${cl(c)}</h3>${cinfo(c)}<div class="bar" style="margin-top:14px">${btn('bill',c.id,'+ Add bill','p')}${btn('cedit',c.id,'Edit')}${btn('cdel',c.id,'🗑')}</div></div>`).join(''):'<div class="empty" style="grid-column:1/-1">No cards yet.</div>';
  const bs=S.bills.slice().sort((a,b)=>a.due<b.due?-1:1);
  $('bills').innerHTML=bs.length?bs.map(b=>{const r=r2(b.amount-b.paid);return`<tr><td>${cl(S.cards.find(c=>c.id===b.cardId))}</td><td>${fd(b.due)}${b.cutoff?`<div class="sm">cutoff ${fd(b.cutoff)}</div>`:''}</td><td>${money(b.amount)}</td><td>${money(b.paid)}</td><td>${r>0?badge(b.due):'<span class="b g">Paid</span>'}</td><td>${r>0?btn('bpay',b.id,'Pay','g')+' ':''}${btn('bdel',b.id,'🗑')}</td></tr>`}).join(''):'<tr><td colspan="6" class="empty">No bills yet. Add a card, then "+ Add bill".</td></tr>';
  $('recs').innerHTML=S.recur.length?S.recur.map(r=>{const n=rNext(r);return`<div class="card"><h3>🔁 ${esc(r.name)}</h3><div class="big">${money(r.amount)} <span class="sm">/ month</span></div><div class="sm">Due every day ${r.day} • next ${fd(n)} ${badge(n)}</div><div class="bar" style="margin-top:10px">${btn('rpay',r.id,'Pay','g')}${btn('redit',r.id,'Edit')}${btn('rdel',r.id,'🗑')}</div></div>`}).join(''):'<div class="empty" style="grid-column:1/-1">No monthly payments yet (rent, internet, subscriptions…).</div>';
