@@ -143,17 +143,26 @@ async function payDlg(kind,id){const isL=kind==='loan',o=isL?S.loans.find(x=>x.i
   t=>isL?t.set(C('finance_loanpay').doc(),{loanId:id,amount:amt,ts}):t.update(C('finance_bills').doc(id),{paid:firebase.firestore.FieldValue.increment(amt)})))}
 
 /* cards */
-$('bCard').onclick=async()=>{if(!guard())return;const v=await ask('New credit card','Identified by bank + last 4 digits',[{k:'b',l:'Bank',t:'text',p:'e.g. BDO'},{k:'l',l:'Last 4 digits',t:'text',p:'1234'},{k:'d',l:'Usual due day of month (1-31)',t:'number',v:15}]);if(!v)return;
- if(!v.b||!/^\d{4}$/.test(v.l))return toast('Enter the bank and exactly 4 digits');const d=Math.min(31,Math.max(1,parseInt(v.d)||1));run(()=>C('finance_cards').add({bank:v.b,last4:v.l,dueDay:d,createdAt:Date.now()}))};
-async function billDlg(id){const c=S.cards.find(x=>x.id===id);if(!c)return;let s=ds(new Date()).slice(0,8)+pad(c.dueDay);s=addM(s,0);if(days(s)<0)s=addM(s,1);
- const v=await ask('Add bill',cl(c).replace(/<[^>]*>/g,''),[{k:'a',l:'Amount due (₱)',t:'number'},{k:'d',l:'Due date',t:'date',v:s}]);if(!v)return;const a=num(v.a);if(!(a>0)||!v.d)return toast('Enter an amount and due date');
- run(()=>C('finance_bills').add({cardId:id,amount:a,paid:0,due:v.d,createdAt:Date.now()}))}
+$('bCard').onclick=()=>guard()&&cardDlg();
+const cutAt=(c,n)=>addM(ds(new Date()).slice(0,8)+pad(c.cutoff),n);
+const dueOf=(cut,w)=>{const d=new Date(cut+'T00:00:00');d.setDate(d.getDate()+w);return ds(d)};
+const lastCut=c=>days(cutAt(c,0))<=0?cutAt(c,0):cutAt(c,-1);
+const cinfo=c=>{if(!c.cutoff)return'Click Edit to set the cutoff day and payment window';const l=lastCut(c),n=l===cutAt(c,0)?cutAt(c,1):cutAt(c,0);
+ return`Cutoff day ${c.cutoff} • ${c.window}-day payment window<br>Latest cutoff ${fd(l)} → due ${fd(dueOf(l,c.window))}<br>Next cutoff ${fd(n)} → due ${fd(dueOf(n,c.window))}`};
+async function cardDlg(id){const c=typeof id==='string'?S.cards.find(x=>x.id===id):null;
+ const v=await ask(c?'Edit credit card':'New credit card','Identified by bank + last 4 digits',[{k:'b',l:'Bank',t:'text',v:c?.bank,p:'e.g. BDO'},{k:'l',l:'Last 4 digits',t:'text',v:c?.last4,p:'1234'},{k:'c',l:'Statement cutoff day of month (1-31)',t:'number',v:c?.cutoff},{k:'w',l:'Payment window (days after cutoff)',t:'number',v:c?.window,p:'e.g. 20'}]);if(!v)return;
+ const cu=parseInt(v.c),w=parseInt(v.w);if(!v.b||!/^\d{4}$/.test(v.l)||!(cu>=1&&cu<=31)||!(w>=0&&w<=90))return toast('Enter the bank, 4 digits, a cutoff day (1-31) and window days (0-90)');
+ const o={bank:v.b,last4:v.l,cutoff:cu,window:w};run(()=>c?C('finance_cards').doc(id).update(o):C('finance_cards').add({...o,createdAt:Date.now()}))}
+async function billDlg(id){const c=S.cards.find(x=>x.id===id);if(!c)return;if(!c.cutoff)return toast('Edit this card first to set its cutoff day and payment window');
+ const v=await ask('Add bill',cl(c).replace(/<[^>]*>/g,'')+' • due = cutoff + '+c.window+' days',[{k:'c',l:'Statement cutoff date',t:'date',v:lastCut(c)},{k:'a',l:'Amount due (₱)',t:'number'},{k:'d',l:'Due date (leave blank to calculate)',t:'date'}]);if(!v)return;
+ const a=num(v.a);if(!(a>0)||!v.c)return toast('Enter the cutoff date and amount');
+ run(()=>C('finance_bills').add({cardId:id,amount:a,paid:0,cutoff:v.c,due:v.d||dueOf(v.c,c.window),createdAt:Date.now()}))}
 const del=async(col,id,msg,extra)=>{if(!confirm(msg))return;const b=db.batch();b.delete(C(col).doc(id));(extra||[]).forEach(([c,i])=>b.delete(C(c).doc(i)));run(()=>b.commit())};
 const A={add:i=>txDlg('add',i),reduce:i=>txDlg('reduce',i),set:i=>txDlg('set',i),
  del:i=>{const a=S.accounts.find(x=>x.id===i);if(!confirm('Delete "'+a.name+'"? Its history stays.'))return;const b=db.batch();b.delete(C('finance_accounts').doc(i));
   b.set(C('finance_transactions').doc(),{accountId:i,accountName:a.name,type:'removed',delta:r2(-a.balance),reason:'Account removed',category:'Removed',balanceAfter:0,ts:Date.now()});run(()=>b.commit())},
  lpay:i=>payDlg('loan',i),ldel:i=>del('finance_loans',i,'Delete this loan and its payment records? (Account history stays.)',S.loanpay.filter(p=>p.loanId===i).map(p=>['finance_loanpay',p.id])),
- bill:billDlg,liq:i=>{const a=S.accounts.find(x=>x.id===i);run(()=>C('finance_accounts').doc(i).update({illiquid:!a.illiquid}))},gedit,gdel:i=>del('finance_goals',i,'Delete this goal?'),rpay,redit:id=>recDlg(id),rdel:i=>del('finance_recur',i,'Delete this monthly payment?'),ledit,undo,bpay:i=>payDlg('bill',i),bdel:i=>del('finance_bills',i,'Delete this bill record?'),
+ bill:billDlg,cedit:cardDlg,liq:i=>{const a=S.accounts.find(x=>x.id===i);run(()=>C('finance_accounts').doc(i).update({illiquid:!a.illiquid}))},gedit,gdel:i=>del('finance_goals',i,'Delete this goal?'),rpay,redit:id=>recDlg(id),rdel:i=>del('finance_recur',i,'Delete this monthly payment?'),ledit,undo,bpay:i=>payDlg('bill',i),bdel:i=>del('finance_bills',i,'Delete this bill record?'),
  cdel:i=>del('finance_cards',i,'Delete this card and its bills?',S.bills.filter(b=>b.cardId===i).map(b=>['finance_bills',b.id]))};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&guard())A[b.dataset.a](b.dataset.id)});
 
@@ -226,9 +235,9 @@ function render(){bump();
   <div class="sm">Paid ${money(i.paid)} (${pc.toFixed(0)}%) • ${i.n} payment${i.n===1?'':'s'}</div><div class="big">${money(i.rem)} <span class="sm">left</span></div>
   ${i.rem>0?`<div class="sm">Next due ${fd(i.next)} ${badge(i.next)}</div><div class="sm">${i.left} month${i.left===1?'':'s'} to go • done by <b>${fm(i.end)}</b></div>`:'<span class="b g">Fully paid 🎉</span>'}
   <div class="bar" style="margin-top:10px">${btn('lpay',l.id,'Record payment','g')}${btn('ledit',l.id,'Edit')}${btn('ldel',l.id,'🗑')}</div></div>`}).join(''):'<div class="empty" style="grid-column:1/-1">No loans yet.</div>';
- $('cards').innerHTML=S.cards.length?S.cards.map(c=>`<div class="card"><h3>💳 ${cl(c)}</h3><div class="sm">Usually due on day ${c.dueDay}</div><div class="bar" style="margin-top:10px">${btn('bill',c.id,'+ Add bill','p')}${btn('cdel',c.id,'🗑')}</div></div>`).join(''):'<div class="empty" style="grid-column:1/-1">No cards yet.</div>';
+ $('cards').innerHTML=S.cards.length?S.cards.map(c=>`<div class="card"><h3>💳 ${cl(c)}</h3><div class="sm">${cinfo(c)}</div><div class="bar" style="margin-top:10px">${btn('bill',c.id,'+ Add bill','p')}${btn('cedit',c.id,'Edit')}${btn('cdel',c.id,'🗑')}</div></div>`).join(''):'<div class="empty" style="grid-column:1/-1">No cards yet.</div>';
  const bs=S.bills.slice().sort((a,b)=>a.due<b.due?-1:1);
- $('bills').innerHTML=bs.length?bs.map(b=>{const r=r2(b.amount-b.paid);return`<tr><td>${cl(S.cards.find(c=>c.id===b.cardId))}</td><td>${fd(b.due)}</td><td>${money(b.amount)}</td><td>${money(b.paid)}</td><td>${r>0?badge(b.due):'<span class="b g">Paid</span>'}</td><td>${r>0?btn('bpay',b.id,'Pay','g')+' ':''}${btn('bdel',b.id,'🗑')}</td></tr>`}).join(''):'<tr><td colspan="6" class="empty">No bills yet. Add a card, then "+ Add bill".</td></tr>';
+ $('bills').innerHTML=bs.length?bs.map(b=>{const r=r2(b.amount-b.paid);return`<tr><td>${cl(S.cards.find(c=>c.id===b.cardId))}</td><td>${fd(b.due)}${b.cutoff?`<div class="sm">cutoff ${fd(b.cutoff)}</div>`:''}</td><td>${money(b.amount)}</td><td>${money(b.paid)}</td><td>${r>0?badge(b.due):'<span class="b g">Paid</span>'}</td><td>${r>0?btn('bpay',b.id,'Pay','g')+' ':''}${btn('bdel',b.id,'🗑')}</td></tr>`}).join(''):'<tr><td colspan="6" class="empty">No bills yet. Add a card, then "+ Add bill".</td></tr>';
  $('recs').innerHTML=S.recur.length?S.recur.map(r=>{const n=rNext(r);return`<div class="card"><h3>🔁 ${esc(r.name)}</h3><div class="big">${money(r.amount)} <span class="sm">/ month</span></div><div class="sm">Due every day ${r.day} • next ${fd(n)} ${badge(n)}</div><div class="bar" style="margin-top:10px">${btn('rpay',r.id,'Pay','g')}${btn('redit',r.id,'Edit')}${btn('rdel',r.id,'🗑')}</div></div>`}).join(''):'<div class="empty" style="grid-column:1/-1">No monthly payments yet (rent, internet, subscriptions…).</div>';
  {const act=S.loans.map(l=>({l,i:loanInfo(l)})).filter(x=>x.i.rem>0),ck=ds(new Date()).slice(0,7);
  $('lsum').innerHTML=stat('Total remaining',money(r2(act.reduce((x,y)=>x+y.i.rem,0))))+stat('Monthly loan payments',money(r2(act.reduce((x,y)=>x+Math.min(y.l.monthly,y.i.rem),0))))+stat('Active loans',act.length+' of '+S.loans.length)+stat('Last payoff',act.length?fm(act.map(x=>x.i.end).sort().pop()):'—');
