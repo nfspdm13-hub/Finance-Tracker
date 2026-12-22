@@ -30,11 +30,20 @@ dialog{border:1px solid var(--ln);background:var(--card);color:var(--tx);border-
 .act{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#111827;border:1px solid var(--ln);padding:10px 16px;border-radius:10px;display:none;z-index:50}
 .kv{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--ln);font-size:15px}.kv span:first-child{color:var(--mu)}.kv b{text-align:right;font-weight:600}#cards .prog{height:12px;margin:4px 0 10px}
+.tools{display:flex;gap:6px}.ic{width:40px;height:40px;padding:0;display:flex;align-items:center;justify-content:center}
+#menu{position:relative}summary{list-style:none;cursor:pointer;border:1px solid var(--ln);border-radius:10px;background:var(--c2)}summary::-webkit-details-marker{display:none}
+#menu div{position:absolute;right:0;top:46px;z-index:20;display:flex;flex-direction:column;min-width:160px;padding:6px;background:var(--card);border:1px solid var(--ln);border-radius:12px}
+#menu div button{border:0;background:none;text-align:left}#menu div button:hover{background:var(--c2)}
+.tabs{gap:4px;border-bottom:1px solid var(--ln)}.tabs button,.tabs button.on{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--mu);white-space:nowrap}
+.tabs button.on{color:var(--tx);border-bottom-color:var(--ac)}
+#sub{display:none;width:max-content;max-width:100%;gap:2px;padding:3px;margin-bottom:14px;background:var(--card);border-radius:10px}#sub.on{display:flex}
+#sub button{border:0;background:none;color:var(--mu);padding:6px 12px;font-size:14px}#sub button.on{background:var(--c2);color:var(--tx)}
 </style></head><body>
 <div id="login"><div class="box"><h1>🔒 My Finances</h1><p class="sm">Private. Sign in with the owner's Google account.</p><button class="p" id="bLogin">Sign in with Google</button><p id="lm" class="neg sm"></p></div></div>
 <div id="app" class="w">
-<header><h1>💰 My Finances <span id="lb" class="b r" style="display:none">LOCKED</span></h1><div class="bar"><button id="bEye"></button><button id="bNot">🔔 Alerts</button><button id="bAuto">⏱ Auto-lock</button><button id="bLock"></button><button id="bOut">Sign out</button></div></header>
-<div id="alarm"></div><div class="tabs"><button data-t="ov" class="on">Overview</button><button data-t="ln">Loans</button><button data-t="cc">Credit cards</button><button data-t="rc">Monthly</button><button data-t="ow">Owed to me</button><button data-t="gl">Goals</button><button data-t="sm">Summary</button></div>
+<header><h1>💰 My Finances <span id="lb" class="b r" style="display:none">LOCKED</span></h1><div class="tools"><button class="ic" id="bEye"></button><button class="ic" id="bLock"></button><details id="menu"><summary class="ic" title="Settings" aria-label="Settings">⚙️</summary><div><button id="bNot">🔔 Alerts</button><button id="bAuto">⏱ Auto-lock</button><button id="bOut">Sign out</button></div></details></div></header>
+<div id="alarm"></div><nav class="tabs"><button data-t="ov" class="on">Overview</button><button data-t="ln">Payments</button><button data-t="ow">Owed to me</button><button data-t="gl">Goals</button><button data-t="sm">Summary</button></nav>
+<div id="sub"><button data-t="ln">Loans</button><button data-t="cc">Credit cards</button><button data-t="rc">Monthly</button></div>
 
 <div class="sec on" id="t_ov">
 <div class="hero"><span class="sm">TOTAL ASSETS</span><b id="total"></b><div class="sm" id="liq" style="margin-top:6px"></div></div>
@@ -99,7 +108,14 @@ $('bLock').onclick=async()=>{
  else if(!st.pinHash){const p=prompt('Create a PIN (at least 4 characters)');if(!p)return;if(p.length<4)return toast('PIN too short');if(prompt('Confirm PIN')!==p)return toast('PINs did not match');sref.set({pinHash:await sha(p),locked:true},{merge:true})}
  else sref.set({locked:true},{merge:true})};
 $('bEye').onclick=()=>{hid=!hid;render()};
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.sec').forEach(s=>s.classList.toggle('on',s.id==='t_'+b.dataset.t))});
+let payTab='ln';
+function show(t){const pay=['ln','cc','rc'].includes(t);if(pay)payTab=t;
+ document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===(pay?'ln':t)));
+ document.querySelectorAll('#sub button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));$('sub').classList.toggle('on',pay);
+ document.querySelectorAll('.sec').forEach(x=>x.classList.toggle('on',x.id==='t_'+t))}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.t==='ln'?payTab:b.dataset.t));
+document.querySelectorAll('#sub button').forEach(b=>b.onclick=()=>show(b.dataset.t));
+document.addEventListener('click',e=>{const m=$('menu');if(!e.target.closest('summary'))m.open=false});
 
 /* generic dialog */
 function ask(title,sub,fields){return new Promise(res=>{const d=$('dlg');$('dT').textContent=title;$('dS').textContent=sub||'';
@@ -243,7 +259,7 @@ $('bNot').onclick=async()=>{if(!('Notification' in window))return toast('This br
 const btn=(a,id,t,cls='')=>`<button class="${cls}" data-a="${a}" data-id="${id}" ${st.locked?'disabled':''}>${t}</button>`;
 function render(){bump();
  const tot=r2(S.accounts.reduce((s,a)=>s+a.balance,0));$('total').textContent=money(tot);{const lq=r2(S.accounts.filter(a=>!a.illiquid).reduce((x,a)=>x+a.balance,0));$('liq').textContent=msk()?'':'Liquid '+fmt(lq)+'  •  Not liquid '+fmt(r2(tot-lq))}
- $('lb').style.display=st.locked?'inline-block':'none';$('bLock').textContent=st.locked?'🔓 Unlock':'🔒 Lock';$('bEye').textContent=hid?'👁 Show amounts':'👁 Hide amounts';
+ $('lb').style.display=st.locked?'inline-block':'none';for(const[i,ic,l]of[['bLock',st.locked?'🔒':'🔓',st.locked?'Unlock':'Lock'],['bEye',hid?'🙈':'👁',hid?'Show amounts':'Hide amounts']]){const b=$(i);b.textContent=ic;b.title=l;b.setAttribute('aria-label',l)}
  ['bEye'].forEach(i=>$(i).disabled=st.locked);['bNew','bTr','bLoan','bCard','bRec','bGoal','bOwe'].forEach(i=>$(i).disabled=st.locked);
  const dues=[];S.loans.forEach(l=>{const i=loanInfo(l);if(i.rem>0)dues.push({d:i.next,n:'Loan: '+esc(l.name),a:Math.min(l.monthly,i.rem),k:'lpay',id:l.id})});
  S.bills.forEach(b=>{const r=r2(b.amount-b.paid);if(r>0)dues.push({d:b.due,n:'Card: '+cl(S.cards.find(c=>c.id===b.cardId)),a:r,k:'bpay',id:b.id})});S.recur.forEach(r=>dues.push({d:rNext(r),n:'Monthly: '+esc(r.name),a:r.amount,k:'rpay',id:r.id}));dues.sort((x,y)=>x.d<y.d?-1:1);
