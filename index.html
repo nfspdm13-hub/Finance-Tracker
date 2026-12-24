@@ -54,7 +54,7 @@ body.bg :is(.ic,summary,.tools button,.row button){background-color:rgba(15,20,3
 body.bg button.p{background-color:var(--ac)}
 dialog{text-shadow:none}body.bg dialog{--mu:#8d9ab3;--ln:#2a3550}
 .col{display:contents}
-@media(max-width:999px){#t_ov.on{display:flex;flex-direction:column}#t_ov .hero,#t_ov .col>*,#t_ov>.panel{order:2}#t_ov .col>.hero{order:0}#t_ov .col>#dp{order:1}}
+@media(max-width:999px){#t_ov.on{display:flex;flex-direction:column}#t_ov .hero,#t_ov .col>*{order:2}#t_ov .col>.hero{order:0}#t_ov .col>#dp{order:1}}
 @media(min-width:1000px){
 .w{max-width:1500px}
 #t_ov.on{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:14px;align-items:start}
@@ -62,13 +62,13 @@ dialog{text-shadow:none}body.bg dialog{--mu:#8d9ab3;--ln:#2a3550}
 #t_ov .hero{padding:14px 18px}#t_ov .hero b{font-size:32px}
 #t_ov .charts{margin:0;grid-template-columns:minmax(0,1fr)}#t_ov .cb{height:200px}
 #accs{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}#accs .card{padding:10px 12px}#accs .big{font-size:20px;margin:2px 0}#accs .bar{gap:4px}#accs .card .bar button{padding:4px 7px;font-size:12px}
-#t_ov>.panel{grid-column:1/-1;margin:0}#t_ov>.panel .tw{max-height:300px;overflow:auto}
+#hp .tw{max-height:420px;overflow:auto}
 }
 </style></head><body>
 <div id="login"><div class="box"><h1>🔒 My Finances</h1><p class="sm">Private. Sign in with the owner's Google account.</p><button class="p" id="bLogin">Sign in with Google</button><p id="lm" class="neg sm"></p></div></div>
 <div id="app" class="w">
 <header><h1>💰 My Finances <span id="lb" class="b r" style="display:none">LOCKED</span></h1><div class="tools"><button class="ic" id="bEye"></button><button class="ic" id="bLock"></button><details id="menu"><summary class="ic" title="Settings" aria-label="Settings">⚙️</summary><div><button id="bNot">🔔 Alerts</button><button id="bBg">🖼 Background</button><button id="bAuto">⏱ Auto-lock</button><button id="bOut">Sign out</button></div></details></div></header>
-<div id="alarm"></div><nav class="tabs"><button data-t="ov" class="on">Overview</button><button data-t="ln">Payments</button><button data-t="ow">Owed to me</button><button data-t="gl">Goals</button><button data-t="sm">Summary</button></nav>
+<div id="alarm"></div><nav class="tabs"><button data-t="ov" class="on">Overview</button><button data-t="ln">Payments</button><button data-t="ow">Owed to me</button><button data-t="gl">Goals</button><button data-t="sm">Summary &amp; History</button></nav>
 <div id="sub"><button data-t="ln">Loans</button><button data-t="cc">Credit cards</button><button data-t="rc">Monthly</button></div>
 
 <div class="sec on" id="t_ov">
@@ -77,8 +77,6 @@ dialog{text-shadow:none}body.bg dialog{--mu:#8d9ab3;--ln:#2a3550}
 <div class="grid" id="accs"></div></div>
 <div class="col"><div class="panel" id="dp"><div class="row"><h2>📅 Upcoming dues</h2></div><div class="tw"><table><tbody id="dues"></tbody></table></div></div>
 <div class="charts"><div class="panel"><h2>Distribution</h2><div class="cb"><canvas id="pie"></canvas></div></div><div class="panel"><h2>Total over time</h2><div class="cb"><canvas id="line"></canvas></div></div></div></div>
-<div class="panel"><div class="row"><h2>History</h2><div class="bar"><input id="q" placeholder="Search…" style="width:140px"><input id="d1" type="date" style="width:140px"><input id="d2" type="date" style="width:140px"><select id="flt" style="width:auto"></select><button id="bCsv">CSV</button><button id="bBak">Backup</button><button id="bRes">Restore</button><input type="file" id="fil" accept=".json" hidden></div></div>
-<div class="tw"><table><thead><tr><th>Date</th><th>Account</th><th>Type</th><th>Category</th><th>Amount</th><th>Reason</th><th>Balance</th><th></th></tr></thead><tbody id="hist"></tbody></table></div></div>
 </div>
 
 <div class="sec" id="t_ln"><div class="row"><h2>Loans payable</h2><button class="p" id="bLoan">+ Add loan</button></div><div class="grid" id="lsum" style="margin-bottom:12px"></div><div class="grid" id="loans"></div></div>
@@ -87,7 +85,10 @@ dialog{text-shadow:none}body.bg dialog{--mu:#8d9ab3;--ln:#2a3550}
 <div class="panel" style="margin-top:14px"><h2 style="margin-bottom:10px">Bills &amp; payments</h2><div class="tw"><table><thead><tr><th>Card</th><th>Due</th><th>Amount due</th><th>Paid</th><th>Status</th><th></th></tr></thead><tbody id="bills"></tbody></table></div></div></div>
 <div class="sec" id="t_rc"><div class="row"><h2>Monthly recurring payments</h2><button class="p" id="bRec">+ Add monthly payment</button></div><div class="grid" id="rsum" style="margin-bottom:12px"></div><div class="grid" id="recs"></div></div>
 <div class="sec" id="t_ow"><div class="row"><h2>People who owe me</h2><button class="p" id="bOwe">+ Add person</button></div><div class="grid" id="osum" style="margin-bottom:12px"></div><div class="grid" id="owes"></div></div>
-<div class="sec" id="t_sm"><div class="row"><h2>Monthly summary</h2><input type="month" id="mon" style="width:170px"></div><div class="grid" id="sumc" style="margin-bottom:12px"></div><div class="charts"><div class="panel"><h2>Spending by category</h2><div class="cb"><canvas id="catc"></canvas></div></div><div class="panel"><h2>Last 6 months (in vs out)</h2><div class="cb"><canvas id="mc"></canvas></div></div></div></div>
+<div class="sec" id="t_sm"><div class="row"><h2>Monthly summary</h2><input type="month" id="mon" style="width:170px"></div><div class="grid" id="sumc" style="margin-bottom:12px"></div><div class="charts"><div class="panel"><h2>Spending by category</h2><div class="cb"><canvas id="catc"></canvas></div></div><div class="panel"><h2>Last 6 months (in vs out)</h2><div class="cb"><canvas id="mc"></canvas></div></div></div>
+<div class="panel" id="hp"><div class="row"><h2>History</h2><div class="bar"><input id="q" placeholder="Search…" style="width:140px"><input id="d1" type="date" style="width:140px"><input id="d2" type="date" style="width:140px"><select id="flt" style="width:auto"></select><button id="bCsv">CSV</button><button id="bBak">Backup</button><button id="bRes">Restore</button><input type="file" id="fil" accept=".json" hidden></div></div>
+<div class="tw"><table><thead><tr><th>Date</th><th>Account</th><th>Type</th><th>Category</th><th>Amount</th><th>Reason</th><th>Balance</th><th></th></tr></thead><tbody id="hist"></tbody></table></div></div>
+</div>
 <div class="sec" id="t_gl"><div class="row"><h2>Savings goals</h2><button class="p" id="bGoal">+ Add goal</button></div><div class="grid" id="goals"></div></div>
 </div>
 
