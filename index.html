@@ -115,7 +115,7 @@ const OWNER_EMAIL="nfs.pdm13@gmail.com";
 firebase.initializeApp(FIREBASE_CONFIG);
 const auth=firebase.auth(),db=firebase.firestore(),$=i=>document.getElementById(i),C=n=>db.collection(n),sref=db.doc('finance_settings/main');
 const COL=['#6366f1','#34d399','#f59e0b','#ec4899','#22d3ee','#a78bfa','#f87171','#84cc16'];
-const S={accounts:[],txs:[],loans:[],loanpay:[],cards:[],bills:[],recur:[],goals:[],owed:[],others:[]};let cch,mch;let st={locked:false,pinHash:null},hid=false,unsubs=[],pie,line;
+const S={accounts:[],txs:[],loans:[],loanpay:[],cards:[],bills:[],recur:[],goals:[],owed:[],others:[]};let cch,mch;const ready={};let st={locked:false,pinHash:null},hid=false,unsubs=[],pie,line;
 const r2=n=>Math.round(n*100)/100,fmt=n=>'₱'+Number(n).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2}),msk=()=>st.locked||hid,money=n=>msk()?'₱ ••••••':fmt(n);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('fin:'+t)))].map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -150,7 +150,7 @@ auth.onAuthStateChanged(u=>{unsubs.forEach(f=>f());unsubs=[];
  if(!u){$('login').style.display='flex';$('app').style.display='none';return}
  if(u.email!==OWNER_EMAIL||!u.emailVerified){$('lm').textContent='This account is not allowed.';auth.signOut();return}
  $('lm').textContent='';$('login').style.display='none';$('app').style.display='block';
- [['finance_accounts','accounts','createdAt'],['finance_transactions','txs','ts'],['finance_loans','loans','createdAt'],['finance_loanpay','loanpay','ts'],['finance_cards','cards','createdAt'],['finance_bills','bills','due'],['finance_recur','recur','createdAt'],['finance_goals','goals','createdAt'],['finance_owed','owed','createdAt']].forEach(([c,k,o])=>unsubs.push(C(c).orderBy(o).onSnapshot(s=>{const a=s.docs.map(d=>({id:d.id,...d.data()}));if(k==='accounts'){S.accounts=a.filter(x=>!x.other);S.others=a.filter(x=>x.other)}else S[k]=a;render()},e=>toast(e.message))));
+ [['finance_accounts','accounts','createdAt'],['finance_transactions','txs','ts'],['finance_loans','loans','createdAt'],['finance_loanpay','loanpay','ts'],['finance_cards','cards','createdAt'],['finance_bills','bills','due'],['finance_recur','recur','createdAt'],['finance_goals','goals','createdAt'],['finance_owed','owed','createdAt']].forEach(([c,k,o])=>unsubs.push(C(c).orderBy(o).onSnapshot(s=>{const a=s.docs.map(d=>({id:d.id,...d.data()}));if(k==='accounts'){S.accounts=a.filter(x=>!x.other);S.others=a.filter(x=>x.other)}else S[k]=a;ready[k]=true;render()},e=>toast(e.message))));
  unsubs.push(sref.onSnapshot(s=>{st={locked:false,pinHash:null,...(s.exists?s.data():{})};render()}))});
 
 $('bLock').onclick=async()=>{
@@ -205,7 +205,9 @@ $('bLoan').onclick=async()=>{if(!guard())return;const v=await ask('New loan','Lo
  const t=num(v.t),m=num(v.m);if(!v.n||!(t>0)||!(m>0)||!v.s)return toast('Fill in every field with valid values');run(()=>C('finance_loans').add({name:v.n,total:t,monthly:m,start:v.s,createdAt:Date.now()}))};
 async function payDlg(kind,id){const isL=kind==='loan',o=isL?S.loans.find(x=>x.id===id):S.bills.find(x=>x.id===id);if(!o)return;
  const rem=isL?loanInfo(o).rem:r2(o.amount-o.paid),name=isL?o.name:cl(S.cards.find(c=>c.id===o.cardId)).replace(/<[^>]*>/g,'');if(rem<=0)return toast('Already fully paid');
- const v=await ask(isL?'Record loan payment':'Pay credit card bill',name+' • remaining '+fmt(rem),[{k:'amt',l:'Amount (₱)',t:'number',v:isL?Math.min(o.monthly,rem):rem},{k:'acc',l:'Deduct from account',t:'select',o:[['',"Don't deduct"]].concat(accOpts())},{k:'dt',l:'Date & time',t:'datetime-local',v:lIso()}]);if(!v)return;
+ const asked=ask(isL?'Record loan payment':'Pay credit card bill',name+' • remaining '+fmt(rem),(isL?[]:[{k:'mode',l:'Payment type',t:'select',o:[['full','Full payment ('+fmt(rem)+')'],['part','Partial payment (custom amount)']]}]).concat([{k:'amt',l:'Amount (₱)',t:'number',v:isL?Math.min(o.monthly,rem):rem},{k:'acc',l:'Deduct from account',t:'select',o:[['',"Don't deduct"]].concat(accOpts())},{k:'dt',l:'Date & time',t:'datetime-local',v:lIso()}]));
+ if(!isL){const m=$('f_mode'),i=$('f_amt'),set=()=>{const full=m.value==='full';i.readOnly=full;i.style.opacity=full?.6:1;i.value=full?rem:'';if(!full)i.focus()};m.onchange=set;set()}
+ const v=await asked;if(!v)return;
  const amt=num(v.amt);if(!(amt>0)||amt>rem)return toast('Enter an amount up to '+fmt(rem));const ts=tsOf(v.dt),a=S.accounts.find(x=>x.id===v.acc);
  run(()=>move(a?[{acc:a,delta:-amt,type:'reduce',reason:(isL?'Loan payment: ':'Card payment: ')+name,category:isL?'Loan payment':'Credit card payment'}]:[],ts,
   t=>isL?t.set(C('finance_loanpay').doc(),{loanId:id,amount:amt,ts,acc:a?a.name:''}):t.update(C('finance_bills').doc(id),{paid:firebase.firestore.FieldValue.increment(amt)})))}
@@ -228,7 +230,7 @@ async function billDlg(id){const c=S.cards.find(x=>x.id===id);if(!c)return;if(!c
  const a=num(v.a);if(!(a>0)||!v.c)return toast('Enter the cutoff date and amount');
  run(()=>C('finance_bills').add({cardId:id,amount:a,paid:0,cutoff:v.c,due:v.d||dueOf(v.c,c.window),createdAt:Date.now()}))}
 const del=async(col,id,msg,extra)=>{if(!confirm(msg))return;const b=db.batch();b.delete(C(col).doc(id));(extra||[]).forEach(([c,i])=>b.delete(C(c).doc(i)));run(()=>b.commit())};
-const A={oxdel:i=>oxdel(i),oadd:i=>otx(i,1),ored:i=>otx(i,-1),odrop:i=>del('finance_accounts',i,'Delete this account and its records?'),
+const A={cskip,oxdel:i=>oxdel(i),oadd:i=>otx(i,1),ored:i=>otx(i,-1),odrop:i=>del('finance_accounts',i,'Delete this account and its records?'),
  lpdel:i=>del('finance_loanpay',i,'Delete this payment record? The loan balance goes back up. Money is not returned to the account.'),rpdel,opay:i=>opay(i),oedit:i=>odlg(i),odel:i=>del('finance_owed',i,'Delete this record? (Account history stays.)'),add:i=>txDlg('add',i),reduce:i=>txDlg('reduce',i),set:i=>txDlg('set',i),
  del:i=>{const a=S.accounts.find(x=>x.id===i);if(!confirm('Delete "'+a.name+'"? Its history stays.'))return;const b=db.batch();b.delete(C('finance_accounts').doc(i));
   b.set(C('finance_transactions').doc(),{accountId:i,accountName:a.name,type:'removed',delta:r2(-a.balance),reason:'Account removed',category:'Removed',balanceAfter:0,ts:Date.now(),illiquid:!!a.illiquid});run(()=>b.commit())},
@@ -333,12 +335,18 @@ $('bGoal').onclick=()=>guard()&&gedit();
 function getDues(){const a=[];S.loans.forEach(l=>{const i=loanInfo(l);if(i.rem>0)a.push({k:'l'+l.id,d:i.next,n:'Loan: '+esc(l.name),a:Math.min(l.monthly,i.rem),act:'lpay',id:l.id})});
  S.bills.forEach(b=>{const r=r2(b.amount-b.paid);if(r>0)a.push({k:'b'+b.id,d:b.due,n:'Card: '+cl(S.cards.find(c=>c.id===b.cardId)),a:r,act:'bpay',id:b.id})});
  S.recur.forEach(r=>a.push({k:'r'+r.id,d:rNext(r),n:'Monthly: '+esc(r.name),a:r.amount,act:'rpay',id:r.id}));return a.sort((x,y)=>x.d<y.d?-1:1)}
-function alarmUI(){const L=getDues().filter(x=>days(x.d)<=3);
- $('alarm').innerHTML=L.length?`<div class="panel" style="border-color:var(--r)"><b>⏰ ${L.length} payment${L.length>1?'s':''} due within 3 days or overdue</b>${st.locked?'<div class="sm">Unlock to see details.</div>':L.map(x=>`<div style="margin-top:8px">${x.n} — ${money(x.a)} ${badge(x.d)} ${btn(x.act,x.id,'Pay','g')}</div>`).join('')}</div>`:''}
-function ring(){const L=getDues().filter(x=>days(x.d)<=3),day=ds(new Date()),fresh=L.filter(x=>localStorage.getItem('al_'+x.k)!==day);if(!fresh.length)return;fresh.forEach(x=>localStorage.setItem('al_'+x.k,day));
+/* cards whose latest statement has no bill yet (shown from the cutoff date until added or skipped) */
+function cutDue(){if(!ready.cards||!ready.bills)return[];return S.cards.filter(c=>c.cutoff).map(c=>({c,d:lastCut(c)}))
+ .filter(({c,d})=>c.skip!==d&&!S.bills.some(b=>b.cardId===c.id&&b.cutoff&&Math.abs(days(b.cutoff)-days(d))<=10))}
+const ago=d=>days(d)===0?'today':-days(d)+' day'+(days(d)===-1?'':'s')+' ago';
+function cskip(id){const c=S.cards.find(x=>x.id===id);if(!c||!confirm('No bill for this statement? The reminder returns at the next cutoff.'))return;run(()=>C('finance_cards').doc(id).update({skip:lastCut(c)}))}
+function alarmUI(){const L=getDues().filter(x=>days(x.d)<=3),K=cutDue();
+ $('alarm').innerHTML=L.length?`<div class="panel" style="border-color:var(--r)"><b>⏰ ${L.length} payment${L.length>1?'s':''} due within 3 days or overdue</b>${st.locked?'<div class="sm">Unlock to see details.</div>':L.map(x=>`<div style="margin-top:8px">${x.n} — ${money(x.a)} ${badge(x.d)} ${btn(x.act,x.id,'Pay','g')}</div>`).join('')}</div>`:'';
+ if(K.length)$('alarm').innerHTML+=`<div class="panel" style="border-color:var(--y)"><b>✂️ ${K.length} card bill${K.length>1?'s':''} to add</b>${st.locked?'<div class="sm">Unlock to see details.</div>':K.map(({c,d})=>`<div style="margin-top:8px">${cl(c)} — cutoff ${fd(d)} (${ago(d)}) ${btn('bill',c.id,'+ Add bill','p')} ${btn('cskip',c.id,'No bill')}</div>`).join('')}</div>`}
+function ring(){const L=getDues().filter(x=>days(x.d)<=3).concat(cutDue().map(({c,d})=>({k:'c'+c.id,d,cut:true,n:'Add bill: '+cl(c)}))),day=ds(new Date()),fresh=L.filter(x=>localStorage.getItem('al_'+x.k)!==day);if(!fresh.length)return;fresh.forEach(x=>localStorage.setItem('al_'+x.k,day));
  try{const c=new(window.AudioContext||window.webkitAudioContext)();[0,.35,.7].forEach(t=>{const o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=880;g.gain.value=.15;o.start(c.currentTime+t);o.stop(c.currentTime+t+.2)})}catch(e){}
- if('Notification' in window&&Notification.permission==='granted')new Notification('⏰ Payments due',{body:st.locked?L.length+' payment(s) due soon':L.map(x=>x.n.replace(/<[^>]*>/g,'')+' — '+(days(x.d)<0?'overdue':days(x.d)===0?'today':'in '+days(x.d)+'d')).join('\n')})}
-setInterval(()=>{if(S.accounts.length||S.loans.length||S.recur.length||S.bills.length){alarmUI();ring()}},18e5);
+ if('Notification' in window&&Notification.permission==='granted')new Notification('⏰ Finance reminder',{body:st.locked?L.length+' reminder(s)':L.map(x=>x.n.replace(/<[^>]*>/g,'')+' — '+(x.cut?'cutoff '+ago(x.d):days(x.d)<0?'overdue':days(x.d)===0?'today':'in '+days(x.d)+'d')).join('\n')})}
+setInterval(()=>{if(S.accounts.length||S.loans.length||S.recur.length||S.bills.length||S.cards.length){alarmUI();ring()}},18e5);
 $('bNot').onclick=async()=>{if(!('Notification' in window))return toast('This browser does not support notifications');const p=await Notification.requestPermission();toast(p==='granted'?'Alerts on. Keep this site open in a tab for them to work.':'Notifications blocked in browser settings')};
 /* render */
 const btn=(a,id,t,cls='')=>`<button class="${cls}" data-a="${a}" data-id="${id}" ${st.locked?'disabled':''}>${t}</button>`;
@@ -357,7 +365,7 @@ function render(){bump();
   <div class="bar" style="margin-top:10px">${btn('lpay',l.id,'Record payment','g')}${btn('ledit',l.id,'Edit')}${btn('ldel',l.id,'🗑')}</div></div>`}).join(''):'<div class="empty" style="grid-column:1/-1">No loans yet.</div>';
  $('cards').innerHTML=S.cards.length?S.cards.map(c=>`<div class="card" style="--c:#ec4899;padding:20px"><h3 style="font-size:22px;margin-bottom:10px">💳 ${cl(c)}</h3>${cinfo(c)}<div class="bar" style="margin-top:14px">${btn('bill',c.id,'+ Add bill','p')}${btn('cedit',c.id,'Edit')}${btn('cdel',c.id,'🗑')}</div></div>`).join(''):'<div class="empty" style="grid-column:1/-1">No cards yet.</div>';
  const bs=S.bills.slice().sort((a,b)=>a.due<b.due?-1:1);
- $('bills').innerHTML=bs.length?bs.map(b=>{const r=r2(b.amount-b.paid);return`<tr><td>${cl(S.cards.find(c=>c.id===b.cardId))}</td><td>${fd(b.due)}${b.cutoff?`<div class="sm">cutoff ${fd(b.cutoff)}</div>`:''}</td><td>${money(b.amount)}</td><td>${money(b.paid)}</td><td>${r>0?badge(b.due):'<span class="b g">Paid</span>'}</td><td>${r>0?btn('bpay',b.id,'Pay','g')+' ':''}${btn('bdel',b.id,'🗑')}</td></tr>`}).join(''):'<tr><td colspan="6" class="empty">No bills yet. Add a card, then "+ Add bill".</td></tr>';
+ $('bills').innerHTML=bs.length?bs.map(b=>{const r=r2(b.amount-b.paid);return`<tr><td>${cl(S.cards.find(c=>c.id===b.cardId))}</td><td>${fd(b.due)}${b.cutoff?`<div class="sm">cutoff ${fd(b.cutoff)}</div>`:''}</td><td>${money(b.amount)}</td><td>${money(b.paid)}</td><td>${r>0?badge(b.due)+(b.paid>0?`<div class="sm">Partly paid • ${money(r)} left</div>`:''):'<span class="b g">Paid</span>'}</td><td>${r>0?btn('bpay',b.id,'Pay','g')+' ':''}${btn('bdel',b.id,'🗑')}</td></tr>`}).join(''):'<tr><td colspan="6" class="empty">No bills yet. Add a card, then "+ Add bill".</td></tr>';
  $('recs').innerHTML=S.recur.length?S.recur.map(r=>{const n=rNext(r);return`<div class="card"><h3>🔁 ${esc(r.name)}</h3><div class="big">${money(r.amount)} <span class="sm">/ month</span></div><div class="sm">Due every day ${r.day} • next ${fd(n)} ${badge(n)}</div><div class="bar" style="margin-top:10px">${btn('rpay',r.id,'Pay','g')}${btn('redit',r.id,'Edit')}${btn('rdel',r.id,'🗑')}</div></div>`}).join(''):'<div class="empty" style="grid-column:1/-1">No monthly payments yet (rent, internet, subscriptions…).</div>';
  {const act=S.loans.map(l=>({l,i:loanInfo(l)})).filter(x=>x.i.rem>0),ck=ds(new Date()).slice(0,7);
  $('lsum').innerHTML=stat('Total remaining',money(r2(act.reduce((x,y)=>x+y.i.rem,0))))+stat('Monthly loan payments',money(r2(act.reduce((x,y)=>x+Math.min(y.l.monthly,y.i.rem),0))))+stat('Active loans',act.length+' of '+S.loans.length)+stat('Last payoff',act.length?fm(act.map(x=>x.i.end).sort().pop()):'—');
