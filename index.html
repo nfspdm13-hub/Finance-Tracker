@@ -89,7 +89,7 @@ dialog{text-shadow:none}body.bg dialog{--mu:#8d9ab3;--ln:#2a3550}
 <div class="panel" style="margin-top:14px"><h2 style="margin-bottom:10px">Payment records</h2><div class="tw"><table><thead><tr><th>Name</th><th>Due</th><th>Paid on</th><th>From account</th><th>Amount paid</th><th></th></tr></thead><tbody id="rrec"></tbody></table></div></div></div>
 <div class="sec" id="t_ow"><div class="row"><h2>People who owe me</h2><button class="p" id="bOwe">+ Add person</button></div><div class="grid" id="osum" style="margin-bottom:12px"></div><div class="grid" id="owes"></div></div>
 <div class="sec" id="t_ot"><div class="row"><h2>Other accounts <span class="sm">• not counted in Overview totals</span></h2><button class="p" id="bOther">+ Add account</button></div><div class="grid" id="others"></div>
-<div class="panel" style="margin-top:14px"><h2 style="margin-bottom:10px">Records</h2><div class="tw"><table><thead><tr><th>Date</th><th>Account</th><th>Amount</th><th>Reason</th><th>Balance</th></tr></thead><tbody id="ohist"></tbody></table></div></div></div>
+<div class="panel" style="margin-top:14px"><h2 style="margin-bottom:10px">Records</h2><div class="tw"><table><thead><tr><th>Date</th><th>Account</th><th>Amount</th><th>Reason</th><th>Balance</th><th></th></tr></thead><tbody id="ohist"></tbody></table></div></div></div>
 <div class="sec" id="t_sm"><div class="row"><h2>Monthly summary</h2><input type="month" id="mon" style="width:170px"></div><div class="grid" id="sumc" style="margin-bottom:12px"></div><div class="charts"><div class="panel"><h2>Spending by category</h2><div class="cb"><canvas id="catc"></canvas></div></div><div class="panel"><h2>Last 6 months (in vs out)</h2><div class="cb"><canvas id="mc"></canvas></div></div></div>
 <div class="panel" id="hp"><div class="row"><h2>History</h2><div class="bar"><input id="q" placeholder="Search…" style="width:140px"><input id="d1" type="date" style="width:140px"><input id="d2" type="date" style="width:140px"><select id="flt" style="width:auto"></select><button id="bCsv">CSV</button><button id="bBak">Backup</button><button id="bRes">Restore</button><input type="file" id="fil" accept=".json" hidden></div></div>
 <div class="tw"><table><thead><tr><th>Date</th><th>Account</th><th>Type</th><th>Category</th><th>Amount</th><th>Reason</th><th>Balance</th><th></th></tr></thead><tbody id="hist"></tbody></table></div></div>
@@ -228,7 +228,7 @@ async function billDlg(id){const c=S.cards.find(x=>x.id===id);if(!c)return;if(!c
  const a=num(v.a);if(!(a>0)||!v.c)return toast('Enter the cutoff date and amount');
  run(()=>C('finance_bills').add({cardId:id,amount:a,paid:0,cutoff:v.c,due:v.d||dueOf(v.c,c.window),createdAt:Date.now()}))}
 const del=async(col,id,msg,extra)=>{if(!confirm(msg))return;const b=db.batch();b.delete(C(col).doc(id));(extra||[]).forEach(([c,i])=>b.delete(C(c).doc(i)));run(()=>b.commit())};
-const A={oadd:i=>otx(i,1),ored:i=>otx(i,-1),odrop:i=>del('finance_accounts',i,'Delete this account and its records?'),
+const A={oxdel:i=>oxdel(i),oadd:i=>otx(i,1),ored:i=>otx(i,-1),odrop:i=>del('finance_accounts',i,'Delete this account and its records?'),
  lpdel:i=>del('finance_loanpay',i,'Delete this payment record? The loan balance goes back up. Money is not returned to the account.'),rpdel,opay:i=>opay(i),oedit:i=>odlg(i),odel:i=>del('finance_owed',i,'Delete this record? (Account history stays.)'),add:i=>txDlg('add',i),reduce:i=>txDlg('reduce',i),set:i=>txDlg('set',i),
  del:i=>{const a=S.accounts.find(x=>x.id===i);if(!confirm('Delete "'+a.name+'"? Its history stays.'))return;const b=db.batch();b.delete(C('finance_accounts').doc(i));
   b.set(C('finance_transactions').doc(),{accountId:i,accountName:a.name,type:'removed',delta:r2(-a.balance),reason:'Account removed',category:'Removed',balanceAfter:0,ts:Date.now(),illiquid:!!a.illiquid});run(()=>b.commit())},
@@ -298,7 +298,7 @@ async function rpdel(key){const[id,ts]=key.split('|');if(!confirm('Delete this p
 /* other accounts: separate from Overview totals, history and summary */
 $('bOther').onclick=async()=>{if(!guard())return;const v=await ask('New other account','Not counted in Overview totals',[{k:'n',l:'Account name',t:'text',p:'e.g. Held for family, Side fund'},{k:'b',l:'Starting balance (₱)',t:'number',v:0}]);if(!v)return;
  const b=num(v.b);if(!v.n||isNaN(b)||b<0)return toast('Enter a name and valid balance');
- run(()=>C('finance_accounts').add({name:v.n,balance:b,other:true,log:b?[{ts:Date.now(),delta:b,reason:'Initial balance',balanceAfter:b}]:[],createdAt:Date.now()}))};
+ run(()=>C('finance_accounts').add({name:v.n,balance:b,other:true,log:b?[{ts:tsOf(lIso()),delta:b,reason:'Initial balance',balanceAfter:b}]:[],createdAt:Date.now()}))};
 async function otx(id,sign){const o=S.others.find(x=>x.id===id);if(!o)return;
  const v=await ask(sign>0?'Add amount':'Deduct amount',o.name+' • '+fmt(o.balance),[{k:'amt',l:'Amount (₱)',t:'number'},{k:'why',l:'Reason',t:'text'},{k:'dt',l:'Date & time',t:'datetime-local',v:lIso()}]);if(!v)return;
  const amt=num(v.amt);if(!(amt>0))return toast('Enter a valid amount');if(!v.why)return toast('Please enter a reason');const ref=C('finance_accounts').doc(id);
@@ -306,8 +306,14 @@ async function otx(id,sign){const o=S.others.find(x=>x.id===id);if(!o)return;
   t.update(ref,{balance:nb,log:firebase.firestore.FieldValue.arrayUnion({ts:tsOf(v.dt),delta:sign*amt,reason:v.why,balanceAfter:nb})})}))}
 function otherUI(){
  $('others').innerHTML=S.others.length?S.others.map(o=>`<div class="card" style="--c:#22d3ee"><h3>${esc(o.name)}</h3><div class="big">${money(o.balance)}</div><div class="bar">${btn('oadd',o.id,'＋ Add','g')}${btn('ored',o.id,'－ Deduct','r')}${btn('odrop',o.id,'🗑')}</div></div>`).join(''):'<div class="empty" style="grid-column:1/-1">No other accounts yet. Click "+ Add account".</div>';
- const L=S.others.flatMap(o=>(o.log||[]).map(e=>({...e,name:o.name}))).sort((a,b)=>b.ts-a.ts);
- $('ohist').innerHTML=L.length?L.map(e=>`<tr><td>${new Date(e.ts).toLocaleString('en-PH',{dateStyle:'medium',timeStyle:'short'})}</td><td>${esc(e.name)}</td><td class="${e.delta>=0?'pos':'neg'}">${msk()?'••••':(e.delta>=0?'+':'−')+fmt(Math.abs(e.delta))}</td><td>${msk()?'••••':esc(e.reason)}</td><td>${money(e.balanceAfter)}</td></tr>`).join(''):'<tr><td colspan="5" class="empty">No records yet.</td></tr>'}
+ const L=S.others.flatMap(o=>(o.log||[]).map(e=>({...e,name:o.name,key:[o.id,e.ts,e.delta,e.balanceAfter].join('|')}))).reverse().sort((a,b)=>b.ts-a.ts);
+ $('ohist').innerHTML=L.length?L.map(e=>`<tr><td>${new Date(e.ts).toLocaleString('en-PH',{dateStyle:'medium',timeStyle:'short'})}</td><td>${esc(e.name)}</td><td class="${e.delta>=0?'pos':'neg'}">${msk()?'••••':(e.delta>=0?'+':'−')+fmt(Math.abs(e.delta))}</td><td>${msk()?'••••':esc(e.reason)}</td><td>${money(e.balanceAfter)}</td><td>${btn('oxdel',e.key,'🗑 Delete')}</td></tr>`).join(''):'<tr><td colspan="6" class="empty">No records yet.</td></tr>'}
+/* deleting a record reverses its amount and corrects the balances saved after it */
+async function oxdel(key){const[id,ts,delta,bal]=key.split('|'),match=e=>e.ts===+ts&&e.delta===+delta&&e.balanceAfter===+bal,o=S.others.find(x=>x.id===id),e=o&&(o.log||[]).find(match);if(!e)return;
+ if(!confirm('Delete "'+e.reason+'" ('+(e.delta>=0?'+':'−')+fmt(Math.abs(e.delta))+') from '+o.name+'? The balance will be corrected.'))return;const ref=C('finance_accounts').doc(id);
+ run(()=>db.runTransaction(async t=>{const sn=await t.get(ref);if(!sn.exists)throw new Error('Account missing');const d=sn.data(),log=d.log||[],i=log.findIndex(match);if(i<0)return;
+  const gone=log[i],next=log.slice(0,i).concat(log.slice(i+1).map(x=>({...x,balanceAfter:r2(x.balanceAfter-gone.delta)}))),nb=r2(d.balance-gone.delta);
+  if(nb<0||next.some(x=>x.balanceAfter<0))throw new Error('This would make the balance negative. Delete the later deduction first.');t.update(ref,{balance:nb,log:next})}))}
 
 /* summary, goals, alarms */
 const stat=(l,v,c='')=>`<div class="card"><div class="sm">${l}</div><div class="big ${c}">${v}</div></div>`;
