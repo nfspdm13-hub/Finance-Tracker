@@ -53,6 +53,7 @@ body.bg .hero{background:linear-gradient(135deg,rgba(49,46,129,.6),rgba(30,58,13
 body.bg :is(.ic,summary,.tools button,.row button){background-color:rgba(15,20,32,.65)}
 body.bg button.p{background-color:var(--ac)}
 dialog{text-shadow:none}body.bg dialog{--mu:#8d9ab3;--ln:#2a3550}
+.split{display:flex;flex-wrap:wrap;gap:14px 24px}.split>div{flex:1 1 200px}.split>div+div{border-left:1px solid rgba(255,255,255,.2);padding-left:20px}.hero.split b{font-size:clamp(24px,6vw,34px)}
 .col{display:contents}
 @media(max-width:999px){#t_ov.on{display:flex;flex-direction:column}#t_ov .hero,#t_ov .col>*{order:2}#t_ov .col>.hero{order:0}#t_ov .col>#dp{order:1}}
 @media(min-width:1000px){
@@ -68,23 +69,27 @@ dialog{text-shadow:none}body.bg dialog{--mu:#8d9ab3;--ln:#2a3550}
 <div id="login"><div class="box"><h1>🔒 My Finances</h1><p class="sm">Private. Sign in with the owner's Google account.</p><button class="p" id="bLogin">Sign in with Google</button><p id="lm" class="neg sm"></p></div></div>
 <div id="app" class="w">
 <header><h1>💰 My Finances <span id="lb" class="b r" style="display:none">LOCKED</span></h1><div class="tools"><button class="ic" id="bEye"></button><button class="ic" id="bLock"></button><details id="menu"><summary class="ic" title="Settings" aria-label="Settings">⚙️</summary><div><button id="bNot">🔔 Alerts</button><button id="bBg">🖼 Background</button><button id="bAuto">⏱ Auto-lock</button><button id="bOut">Sign out</button></div></details></div></header>
-<div id="alarm"></div><nav class="tabs"><button data-t="ov" class="on">Overview</button><button data-t="ln">Payments</button><button data-t="ow">Owed to me</button><button data-t="gl">Goals</button><button data-t="sm">Summary &amp; History</button></nav>
+<div id="alarm"></div><nav class="tabs"><button data-t="ov" class="on">Overview</button><button data-t="ln">Payments</button><button data-t="ow">Owed to me</button><button data-t="ot">Others</button><button data-t="gl">Goals</button><button data-t="sm">Summary &amp; History</button></nav>
 <div id="sub"><button data-t="ln">Loans</button><button data-t="cc">Credit cards</button><button data-t="rc">Monthly</button></div>
 
 <div class="sec on" id="t_ov">
-<div class="col"><div class="hero"><span class="sm">TOTAL ASSETS</span><b id="total"></b><div class="sm" id="liq" style="margin-top:6px"></div></div>
+<div class="col"><div class="hero split"><div><span class="sm">LIQUID ASSETS</span><b id="lqv"></b></div><div><span class="sm">NOT LIQUID ASSETS</span><b id="ilv"></b></div></div>
 <div class="row"><h2>Accounts</h2><div class="bar"><button id="bTr">⇄ Transfer</button><button class="p" id="bNew">+ Add account</button></div></div>
 <div class="grid" id="accs"></div></div>
 <div class="col"><div class="panel" id="dp"><div class="row"><h2>📅 Upcoming dues</h2></div><div class="tw"><table><tbody id="dues"></tbody></table></div></div>
-<div class="charts"><div class="panel"><h2>Distribution</h2><div class="cb"><canvas id="pie"></canvas></div></div><div class="panel"><h2>Total over time</h2><div class="cb"><canvas id="line"></canvas></div></div></div></div>
+<div class="charts"><div class="panel"><h2>Distribution</h2><div class="cb"><canvas id="pie"></canvas></div></div><div class="panel"><h2>Liquid vs not liquid over time</h2><div class="cb"><canvas id="line"></canvas></div></div></div></div>
 </div>
 
-<div class="sec" id="t_ln"><div class="row"><h2>Loans payable</h2><button class="p" id="bLoan">+ Add loan</button></div><div class="grid" id="lsum" style="margin-bottom:12px"></div><div class="grid" id="loans"></div></div>
+<div class="sec" id="t_ln"><div class="row"><h2>Loans payable</h2><button class="p" id="bLoan">+ Add loan</button></div><div class="grid" id="lsum" style="margin-bottom:12px"></div><div class="grid" id="loans"></div>
+<div class="panel" style="margin-top:14px"><h2 style="margin-bottom:10px">Payment records</h2><div class="tw"><table><thead><tr><th>Name</th><th>Due</th><th>Paid on</th><th>From account</th><th>Amount paid</th><th></th></tr></thead><tbody id="lrec"></tbody></table></div></div></div>
 
 <div class="sec" id="t_cc"><div class="row"><h2>Credit cards</h2><button class="p" id="bCard">+ Add card</button></div><div class="grid" id="cards" style="grid-template-columns:repeat(auto-fill,minmax(340px,1fr))"></div>
 <div class="panel" style="margin-top:14px"><h2 style="margin-bottom:10px">Bills &amp; payments</h2><div class="tw"><table><thead><tr><th>Card</th><th>Due</th><th>Amount due</th><th>Paid</th><th>Status</th><th></th></tr></thead><tbody id="bills"></tbody></table></div></div></div>
-<div class="sec" id="t_rc"><div class="row"><h2>Monthly recurring payments</h2><button class="p" id="bRec">+ Add monthly payment</button></div><div class="grid" id="rsum" style="margin-bottom:12px"></div><div class="grid" id="recs"></div></div>
+<div class="sec" id="t_rc"><div class="row"><h2>Monthly recurring payments</h2><button class="p" id="bRec">+ Add monthly payment</button></div><div class="grid" id="rsum" style="margin-bottom:12px"></div><div class="grid" id="recs"></div>
+<div class="panel" style="margin-top:14px"><h2 style="margin-bottom:10px">Payment records</h2><div class="tw"><table><thead><tr><th>Name</th><th>Due</th><th>Paid on</th><th>From account</th><th>Amount paid</th><th></th></tr></thead><tbody id="rrec"></tbody></table></div></div></div>
 <div class="sec" id="t_ow"><div class="row"><h2>People who owe me</h2><button class="p" id="bOwe">+ Add person</button></div><div class="grid" id="osum" style="margin-bottom:12px"></div><div class="grid" id="owes"></div></div>
+<div class="sec" id="t_ot"><div class="row"><h2>Other accounts <span class="sm">• not counted in Overview totals</span></h2><button class="p" id="bOther">+ Add account</button></div><div class="grid" id="others"></div>
+<div class="panel" style="margin-top:14px"><h2 style="margin-bottom:10px">Records</h2><div class="tw"><table><thead><tr><th>Date</th><th>Account</th><th>Amount</th><th>Reason</th><th>Balance</th></tr></thead><tbody id="ohist"></tbody></table></div></div></div>
 <div class="sec" id="t_sm"><div class="row"><h2>Monthly summary</h2><input type="month" id="mon" style="width:170px"></div><div class="grid" id="sumc" style="margin-bottom:12px"></div><div class="charts"><div class="panel"><h2>Spending by category</h2><div class="cb"><canvas id="catc"></canvas></div></div><div class="panel"><h2>Last 6 months (in vs out)</h2><div class="cb"><canvas id="mc"></canvas></div></div></div>
 <div class="panel" id="hp"><div class="row"><h2>History</h2><div class="bar"><input id="q" placeholder="Search…" style="width:140px"><input id="d1" type="date" style="width:140px"><input id="d2" type="date" style="width:140px"><select id="flt" style="width:auto"></select><button id="bCsv">CSV</button><button id="bBak">Backup</button><button id="bRes">Restore</button><input type="file" id="fil" accept=".json" hidden></div></div>
 <div class="tw"><table><thead><tr><th>Date</th><th>Account</th><th>Type</th><th>Category</th><th>Amount</th><th>Reason</th><th>Balance</th><th></th></tr></thead><tbody id="hist"></tbody></table></div></div>
@@ -110,7 +115,7 @@ const OWNER_EMAIL="nfs.pdm13@gmail.com";
 firebase.initializeApp(FIREBASE_CONFIG);
 const auth=firebase.auth(),db=firebase.firestore(),$=i=>document.getElementById(i),C=n=>db.collection(n),sref=db.doc('finance_settings/main');
 const COL=['#6366f1','#34d399','#f59e0b','#ec4899','#22d3ee','#a78bfa','#f87171','#84cc16'];
-const S={accounts:[],txs:[],loans:[],loanpay:[],cards:[],bills:[],recur:[],goals:[],owed:[]};let cch,mch;let st={locked:false,pinHash:null},hid=false,unsubs=[],pie,line;
+const S={accounts:[],txs:[],loans:[],loanpay:[],cards:[],bills:[],recur:[],goals:[],owed:[],others:[]};let cch,mch;let st={locked:false,pinHash:null},hid=false,unsubs=[],pie,line;
 const r2=n=>Math.round(n*100)/100,fmt=n=>'₱'+Number(n).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2}),msk=()=>st.locked||hid,money=n=>msk()?'₱ ••••••':fmt(n);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('fin:'+t)))].map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -145,7 +150,7 @@ auth.onAuthStateChanged(u=>{unsubs.forEach(f=>f());unsubs=[];
  if(!u){$('login').style.display='flex';$('app').style.display='none';return}
  if(u.email!==OWNER_EMAIL||!u.emailVerified){$('lm').textContent='This account is not allowed.';auth.signOut();return}
  $('lm').textContent='';$('login').style.display='none';$('app').style.display='block';
- [['finance_accounts','accounts','createdAt'],['finance_transactions','txs','ts'],['finance_loans','loans','createdAt'],['finance_loanpay','loanpay','ts'],['finance_cards','cards','createdAt'],['finance_bills','bills','due'],['finance_recur','recur','createdAt'],['finance_goals','goals','createdAt'],['finance_owed','owed','createdAt']].forEach(([c,k,o])=>unsubs.push(C(c).orderBy(o).onSnapshot(s=>{S[k]=s.docs.map(d=>({id:d.id,...d.data()}));render()},e=>toast(e.message))));
+ [['finance_accounts','accounts','createdAt'],['finance_transactions','txs','ts'],['finance_loans','loans','createdAt'],['finance_loanpay','loanpay','ts'],['finance_cards','cards','createdAt'],['finance_bills','bills','due'],['finance_recur','recur','createdAt'],['finance_goals','goals','createdAt'],['finance_owed','owed','createdAt']].forEach(([c,k,o])=>unsubs.push(C(c).orderBy(o).onSnapshot(s=>{const a=s.docs.map(d=>({id:d.id,...d.data()}));if(k==='accounts'){S.accounts=a.filter(x=>!x.other);S.others=a.filter(x=>x.other)}else S[k]=a;render()},e=>toast(e.message))));
  unsubs.push(sref.onSnapshot(s=>{st={locked:false,pinHash:null,...(s.exists?s.data():{})};render()}))});
 
 $('bLock').onclick=async()=>{
@@ -203,7 +208,7 @@ async function payDlg(kind,id){const isL=kind==='loan',o=isL?S.loans.find(x=>x.i
  const v=await ask(isL?'Record loan payment':'Pay credit card bill',name+' • remaining '+fmt(rem),[{k:'amt',l:'Amount (₱)',t:'number',v:isL?Math.min(o.monthly,rem):rem},{k:'acc',l:'Deduct from account',t:'select',o:[['',"Don't deduct"]].concat(accOpts())},{k:'dt',l:'Date & time',t:'datetime-local',v:lIso()}]);if(!v)return;
  const amt=num(v.amt);if(!(amt>0)||amt>rem)return toast('Enter an amount up to '+fmt(rem));const ts=tsOf(v.dt),a=S.accounts.find(x=>x.id===v.acc);
  run(()=>move(a?[{acc:a,delta:-amt,type:'reduce',reason:(isL?'Loan payment: ':'Card payment: ')+name,category:isL?'Loan payment':'Credit card payment'}]:[],ts,
-  t=>isL?t.set(C('finance_loanpay').doc(),{loanId:id,amount:amt,ts}):t.update(C('finance_bills').doc(id),{paid:firebase.firestore.FieldValue.increment(amt)})))}
+  t=>isL?t.set(C('finance_loanpay').doc(),{loanId:id,amount:amt,ts,acc:a?a.name:''}):t.update(C('finance_bills').doc(id),{paid:firebase.firestore.FieldValue.increment(amt)})))}
 
 /* cards */
 $('bCard').onclick=()=>guard()&&cardDlg();
@@ -223,11 +228,12 @@ async function billDlg(id){const c=S.cards.find(x=>x.id===id);if(!c)return;if(!c
  const a=num(v.a);if(!(a>0)||!v.c)return toast('Enter the cutoff date and amount');
  run(()=>C('finance_bills').add({cardId:id,amount:a,paid:0,cutoff:v.c,due:v.d||dueOf(v.c,c.window),createdAt:Date.now()}))}
 const del=async(col,id,msg,extra)=>{if(!confirm(msg))return;const b=db.batch();b.delete(C(col).doc(id));(extra||[]).forEach(([c,i])=>b.delete(C(c).doc(i)));run(()=>b.commit())};
-const A={opay:i=>opay(i),oedit:i=>odlg(i),odel:i=>del('finance_owed',i,'Delete this record? (Account history stays.)'),add:i=>txDlg('add',i),reduce:i=>txDlg('reduce',i),set:i=>txDlg('set',i),
+const A={oadd:i=>otx(i,1),ored:i=>otx(i,-1),odrop:i=>del('finance_accounts',i,'Delete this account and its records?'),
+ lpdel:i=>del('finance_loanpay',i,'Delete this payment record? The loan balance goes back up. Money is not returned to the account.'),rpdel,opay:i=>opay(i),oedit:i=>odlg(i),odel:i=>del('finance_owed',i,'Delete this record? (Account history stays.)'),add:i=>txDlg('add',i),reduce:i=>txDlg('reduce',i),set:i=>txDlg('set',i),
  del:i=>{const a=S.accounts.find(x=>x.id===i);if(!confirm('Delete "'+a.name+'"? Its history stays.'))return;const b=db.batch();b.delete(C('finance_accounts').doc(i));
-  b.set(C('finance_transactions').doc(),{accountId:i,accountName:a.name,type:'removed',delta:r2(-a.balance),reason:'Account removed',category:'Removed',balanceAfter:0,ts:Date.now()});run(()=>b.commit())},
+  b.set(C('finance_transactions').doc(),{accountId:i,accountName:a.name,type:'removed',delta:r2(-a.balance),reason:'Account removed',category:'Removed',balanceAfter:0,ts:Date.now(),illiquid:!!a.illiquid});run(()=>b.commit())},
  lpay:i=>payDlg('loan',i),ldel:i=>del('finance_loans',i,'Delete this loan and its payment records? (Account history stays.)',S.loanpay.filter(p=>p.loanId===i).map(p=>['finance_loanpay',p.id])),
- bill:billDlg,cedit:cardDlg,liq:i=>{const a=S.accounts.find(x=>x.id===i);run(()=>C('finance_accounts').doc(i).update({illiquid:!a.illiquid}))},gedit,gdel:i=>del('finance_goals',i,'Delete this goal?'),rpay,redit:id=>recDlg(id),rdel:i=>del('finance_recur',i,'Delete this monthly payment?'),ledit,undo,bpay:i=>payDlg('bill',i),bdel:i=>del('finance_bills',i,'Delete this bill record?'),
+ bill:billDlg,cedit:cardDlg,liq:i=>{const a=S.accounts.find(x=>x.id===i);run(()=>C('finance_accounts').doc(i).update({illiquid:!a.illiquid}))},gedit,gdel:i=>del('finance_goals',i,'Delete this goal?'),rpay,redit:id=>recDlg(id),rdel:i=>del('finance_recur',i,'Delete this monthly payment and its records? (Account history stays.)'),ledit,undo,bpay:i=>payDlg('bill',i),bdel:i=>del('finance_bills',i,'Delete this bill record?'),
  cdel:i=>del('finance_cards',i,'Delete this card and its bills?',S.bills.filter(b=>b.cardId===i).map(b=>['finance_bills',b.id]))};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&guard())A[b.dataset.a](b.dataset.id)});
 
@@ -245,7 +251,7 @@ $('bRec').onclick=()=>guard()&&recDlg();
 async function rpay(id){const r=S.recur.find(x=>x.id===id);if(!r)return;const nd=rNext(r);
  const v=await ask('Pay monthly bill',r.name+' • due '+fd(nd),[{k:'amt',l:'Amount (₱)',t:'number',v:r.amount},{k:'acc',l:'Deduct from account',t:'select',v:r.acc||'',o:[['',"Don't deduct"]].concat(accOpts())},{k:'dt',l:'Date & time',t:'datetime-local',v:lIso()}]);if(!v)return;
  const amt=num(v.amt);if(!(amt>0))return toast('Enter a valid amount');const a=S.accounts.find(x=>x.id===v.acc);
- run(()=>move(a?[{acc:a,delta:-amt,type:'reduce',reason:'Monthly: '+r.name,category:'Monthly payment'}]:[],tsOf(v.dt),t=>t.update(C('finance_recur').doc(id),{last:nd.slice(0,7)})))}
+ run(()=>move(a?[{acc:a,delta:-amt,type:'reduce',reason:'Monthly: '+r.name,category:'Monthly payment',x:{recurId:id}}]:[],tsOf(v.dt),t=>t.update(C('finance_recur').doc(id),{last:nd.slice(0,7),history:firebase.firestore.FieldValue.arrayUnion({due:nd,amount:amt,ts:tsOf(v.dt),acc:a?a.name:''})})))}
 function undo(id){const t0=S.txs.find(x=>x.id===id);if(!t0||t0.undone||['initial','removed','undo'].includes(t0.type))return toast('Cannot undo this entry');
  if(['Loan payment','Credit card payment','Monthly payment','Debt repayment'].includes(t0.category))return toast('Undo is not available for payment entries');
  const set=t0.transferId?S.txs.filter(x=>x.transferId===t0.transferId):[t0];if(!confirm('Undo this entry? A correcting entry will be added.'))return;
@@ -253,7 +259,7 @@ function undo(id){const t0=S.txs.find(x=>x.id===id);if(!t0||t0.undone||['initial
 let idle;const bump=()=>{clearTimeout(idle);if(st.autoMin>0&&!st.locked&&st.pinHash)idle=setTimeout(()=>sref.set({locked:true},{merge:true}),st.autoMin*6e4)};
 ['click','keydown','mousemove','touchstart','scroll'].forEach(e=>addEventListener(e,bump,{passive:true}));
 $('bAuto').onclick=()=>{if(!st.pinHash)return toast('Lock once first to create a PIN');if(st.locked)return toast('Unlock first');const m=prompt('Auto-lock after how many idle minutes? (0 = off)',st.autoMin||0);if(m===null)return;const n=Math.max(0,parseInt(m)||0);sref.set({autoMin:n},{merge:true});toast(n?'Auto-lock after '+n+' min':'Auto-lock off')};
-const CM={accounts:'finance_accounts',txs:'finance_transactions',loans:'finance_loans',loanpay:'finance_loanpay',cards:'finance_cards',bills:'finance_bills',recur:'finance_recur',goals:'finance_goals',owed:'finance_owed'};
+const CM={accounts:'finance_accounts',txs:'finance_transactions',loans:'finance_loans',loanpay:'finance_loanpay',cards:'finance_cards',bills:'finance_bills',recur:'finance_recur',goals:'finance_goals',owed:'finance_owed',others:'finance_accounts'};
 $('bBak').onclick=()=>{if(!guard())return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='finance-backup-'+ds(new Date())+'.json';a.click()};
 $('bRes').onclick=()=>guard()&&$('fil').click();
 $('fil').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;run(async()=>{const d=JSON.parse(await f.text()),w=[];
@@ -274,6 +280,34 @@ async function opay(id){const o=S.owed.find(x=>x.id===id);if(!o)return;const rem
 function oweUI(){const rm=o=>r2(o.amount-o.paid),open=S.owed.filter(o=>rm(o)>0),sum=l=>r2(l.reduce((x,o)=>x+rm(o),0)),key=o=>(rm(o)>0?'0':'1')+(o.due||'9999');
  $('osum').innerHTML=stat('Still owed to me',money(sum(open)),'pos')+stat('Overdue',money(sum(open.filter(o=>o.due&&days(o.due)<0))),'neg')+stat('People with balance',new Set(open.map(o=>o.name.toLowerCase())).size);
  $('owes').innerHTML=S.owed.length?S.owed.slice().sort((a,b)=>key(a)<key(b)?-1:1).map(o=>{const r=rm(o);return`<div class="card"><h3>👤 ${esc(o.name)}</h3><div class="big">${money(r)} <span class="sm">left</span></div><div class="sm">Total ${money(o.amount)} • paid ${money(o.paid)}</div><div class="sm" style="margin-top:6px">${r<=0?'<span class="b g">Fully paid</span>':o.due?'Expected '+fd(o.due)+' '+badge(o.due):'No estimated date'}</div>${o.note?`<div class="sm" style="margin-top:6px">${msk()?'••••':esc(o.note)}</div>`:''}<div class="bar" style="margin-top:10px">${r>0?btn('opay',o.id,'Record payment','g'):''}${btn('oedit',o.id,'Edit')}${btn('odel',o.id,'🗑')}</div></div>`}).join(''):'<div class="empty" style="grid-column:1/-1">No one owes you yet. Click "+ Add person".</div>'}
+
+/* payment records */
+function payRows(rows,empty){const mo=x=>ds(new Date(x.ts)).slice(0,7),L=rows.slice().sort((a,b)=>b.ts-a.ts);let cur='';
+ return L.length?L.map(x=>{const m=mo(x);let h='';if(m!==cur){cur=m;h=`<tr style="background:var(--c2)"><td colspan="4"><b>${fm(m+'-01')}</b></td><td colspan="2"><b>${money(r2(L.filter(y=>mo(y)===m).reduce((t,y)=>t+y.amount,0)))}</b></td></tr>`}
+  return h+`<tr><td>${esc(x.name)}</td><td>${x.due?fd(x.due):'—'}</td><td>${fd(ds(new Date(x.ts)))}</td><td>${esc(x.acc||'—')}</td><td>${money(x.amount)}</td><td>${x.del||''}</td></tr>`}).join(''):`<tr><td colspan="6" class="empty">${empty}</td></tr>`}
+function recUI(){
+ const loan=S.loans.flatMap(l=>S.loanpay.filter(p=>p.loanId===l.id).sort((a,b)=>a.ts-b.ts).map((p,n)=>({ts:p.ts,amount:p.amount,acc:p.acc,name:l.name,due:addM(l.start,n),del:btn('lpdel',p.id,'🗑')})));
+ const rec=S.recur.flatMap(r=>(r.history||[]).map(h=>({...h,name:r.name,del:btn('rpdel',r.id+'|'+h.ts,'🗑')})));
+ /* payments made before records existed are read from account history */
+ const old=S.txs.filter(t=>!t.recurId&&!t.undone&&t.category==='Monthly payment'&&String(t.reason).startsWith('Monthly: ')).map(t=>({ts:t.ts,amount:-t.delta,acc:t.accountName,name:t.reason.slice(9)}));
+ $('lrec').innerHTML=payRows(loan,'No loan payments recorded yet.');$('rrec').innerHTML=payRows(rec.concat(old),'No monthly payments recorded yet.')}
+async function rpdel(key){const[id,ts]=key.split('|');if(!confirm('Delete this payment record? Money is not returned to the account.'))return;const ref=C('finance_recur').doc(id);
+ run(()=>db.runTransaction(async t=>{const r=(await t.get(ref)).data(),h=r.history||[],gone=h.find(x=>x.ts===+ts);if(!gone)return;
+  const up={history:h.filter(x=>x!==gone)};if(r.last===gone.due.slice(0,7))up.last=addM(gone.due.slice(0,8)+'01',-1).slice(0,7);t.update(ref,up)}))}
+
+/* other accounts: separate from Overview totals, history and summary */
+$('bOther').onclick=async()=>{if(!guard())return;const v=await ask('New other account','Not counted in Overview totals',[{k:'n',l:'Account name',t:'text',p:'e.g. Held for family, Side fund'},{k:'b',l:'Starting balance (₱)',t:'number',v:0}]);if(!v)return;
+ const b=num(v.b);if(!v.n||isNaN(b)||b<0)return toast('Enter a name and valid balance');
+ run(()=>C('finance_accounts').add({name:v.n,balance:b,other:true,log:b?[{ts:Date.now(),delta:b,reason:'Initial balance',balanceAfter:b}]:[],createdAt:Date.now()}))};
+async function otx(id,sign){const o=S.others.find(x=>x.id===id);if(!o)return;
+ const v=await ask(sign>0?'Add amount':'Deduct amount',o.name+' • '+fmt(o.balance),[{k:'amt',l:'Amount (₱)',t:'number'},{k:'why',l:'Reason',t:'text'},{k:'dt',l:'Date & time',t:'datetime-local',v:lIso()}]);if(!v)return;
+ const amt=num(v.amt);if(!(amt>0))return toast('Enter a valid amount');if(!v.why)return toast('Please enter a reason');const ref=C('finance_accounts').doc(id);
+ run(()=>db.runTransaction(async t=>{const sn=await t.get(ref);if(!sn.exists)throw new Error('Account missing');const nb=r2(sn.data().balance+sign*amt);if(nb<0)throw new Error('Not enough balance in '+o.name);
+  t.update(ref,{balance:nb,log:firebase.firestore.FieldValue.arrayUnion({ts:tsOf(v.dt),delta:sign*amt,reason:v.why,balanceAfter:nb})})}))}
+function otherUI(){
+ $('others').innerHTML=S.others.length?S.others.map(o=>`<div class="card" style="--c:#22d3ee"><h3>${esc(o.name)}</h3><div class="big">${money(o.balance)}</div><div class="bar">${btn('oadd',o.id,'＋ Add','g')}${btn('ored',o.id,'－ Deduct','r')}${btn('odrop',o.id,'🗑')}</div></div>`).join(''):'<div class="empty" style="grid-column:1/-1">No other accounts yet. Click "+ Add account".</div>';
+ const L=S.others.flatMap(o=>(o.log||[]).map(e=>({...e,name:o.name}))).sort((a,b)=>b.ts-a.ts);
+ $('ohist').innerHTML=L.length?L.map(e=>`<tr><td>${new Date(e.ts).toLocaleString('en-PH',{dateStyle:'medium',timeStyle:'short'})}</td><td>${esc(e.name)}</td><td class="${e.delta>=0?'pos':'neg'}">${msk()?'••••':(e.delta>=0?'+':'−')+fmt(Math.abs(e.delta))}</td><td>${msk()?'••••':esc(e.reason)}</td><td>${money(e.balanceAfter)}</td></tr>`).join(''):'<tr><td colspan="5" class="empty">No records yet.</td></tr>'}
 
 /* summary, goals, alarms */
 const stat=(l,v,c='')=>`<div class="card"><div class="sm">${l}</div><div class="big ${c}">${v}</div></div>`;
@@ -303,13 +337,13 @@ $('bNot').onclick=async()=>{if(!('Notification' in window))return toast('This br
 /* render */
 const btn=(a,id,t,cls='')=>`<button class="${cls}" data-a="${a}" data-id="${id}" ${st.locked?'disabled':''}>${t}</button>`;
 function render(){bump();
- const tot=r2(S.accounts.reduce((s,a)=>s+a.balance,0));$('total').textContent=money(tot);{const lq=r2(S.accounts.filter(a=>!a.illiquid).reduce((x,a)=>x+a.balance,0));$('liq').textContent=msk()?'':'Liquid '+fmt(lq)+'  •  Not liquid '+fmt(r2(tot-lq))}
+ const tot=r2(S.accounts.reduce((s,a)=>s+a.balance,0));const lq=r2(S.accounts.filter(a=>!a.illiquid).reduce((x,a)=>x+a.balance,0)),il=r2(tot-lq);$('lqv').textContent=money(lq);$('ilv').textContent=money(il);
  $('lb').style.display=st.locked?'inline-block':'none';for(const[i,ic,l]of[['bLock',st.locked?'🔒':'🔓',st.locked?'Unlock':'Lock'],['bEye',hid?'🙈':'👁',hid?'Show amounts':'Hide amounts']]){const b=$(i);b.textContent=ic;b.title=l;b.setAttribute('aria-label',l)}
- ['bEye'].forEach(i=>$(i).disabled=st.locked);['bNew','bTr','bLoan','bCard','bRec','bGoal','bOwe'].forEach(i=>$(i).disabled=st.locked);
+ ['bEye'].forEach(i=>$(i).disabled=st.locked);['bNew','bTr','bLoan','bCard','bRec','bGoal','bOwe','bOther'].forEach(i=>$(i).disabled=st.locked);
  const dues=[];S.loans.forEach(l=>{const i=loanInfo(l);if(i.rem>0)dues.push({d:i.next,n:'Loan: '+esc(l.name),a:Math.min(l.monthly,i.rem),k:'lpay',id:l.id})});
  S.bills.forEach(b=>{const r=r2(b.amount-b.paid);if(r>0)dues.push({d:b.due,n:'Card: '+cl(S.cards.find(c=>c.id===b.cardId)),a:r,k:'bpay',id:b.id})});S.recur.forEach(r=>dues.push({d:rNext(r),n:'Monthly: '+esc(r.name),a:r.amount,k:'rpay',id:r.id}));dues.sort((x,y)=>x.d<y.d?-1:1);
  $('dues').innerHTML=dues.length?dues.map(x=>`<tr><td>${fd(x.d)}</td><td>${x.n}</td><td>${money(x.a)}</td><td>${badge(x.d)}</td><td>${btn(x.k,x.id,'Pay','g')}</td></tr>`).join(''):'<tr><td class="empty">Nothing due. Add loans or card bills in their tabs.</td></tr>';
- const acard=a=>`<div class="card" style="--c:${a.color}"><h3>${esc(a.name)}</h3><div class="big">${money(a.balance)}</div><div class="sm" style="margin-bottom:10px">${tot>0?(a.balance/tot*100).toFixed(1)+'% of total':'—'}</div><div class="bar">${btn('add',a.id,'＋ Add','g')}${btn('reduce',a.id,'－ Reduce','r')}${btn('set',a.id,'Set')}${btn('liq',a.id,a.illiquid?'→ Liquid':'→ Not liquid')}${btn('del',a.id,'🗑')}</div></div>`;
+ const acard=a=>`<div class="card" style="--c:${a.color}"><h3>${esc(a.name)}</h3><div class="big">${money(a.balance)}</div><div class="sm" style="margin-bottom:10px">${(a.illiquid?il:lq)>0?(a.balance/(a.illiquid?il:lq)*100).toFixed(1)+'% of '+(a.illiquid?'not liquid':'liquid'):'—'}</div><div class="bar">${btn('add',a.id,'＋ Add','g')}${btn('reduce',a.id,'－ Reduce','r')}${btn('set',a.id,'Set')}${btn('liq',a.id,a.illiquid?'→ Liquid':'→ Not liquid')}${btn('del',a.id,'🗑')}</div></div>`;
  $('accs').innerHTML=S.accounts.length?[['Liquid',false],['Not liquid',true]].map(([t,il])=>{const l=S.accounts.filter(a=>!!a.illiquid===il);return l.length?`<div class="row" style="grid-column:1/-1;margin:6px 0 0"><h2>${t}</h2><b>${money(r2(l.reduce((x,a)=>x+a.balance,0)))}</b></div>`+l.map(acard).join(''):''}).join(''):'<div class="empty" style="grid-column:1/-1">No accounts yet. Click "+ Add account" (BDO, BPI, etc.).</div>';
  $('loans').innerHTML=S.loans.length?S.loans.map(l=>{const i=loanInfo(l),pc=Math.min(100,i.paid/l.total*100);return`<div class="card"><h3>${esc(l.name)}</h3><div class="sm">${money(l.monthly)} / month • total ${money(l.total)}</div><div class="prog"><i style="width:${pc}%"></i></div>
   <div class="sm">Paid ${money(i.paid)} (${pc.toFixed(0)}%) • ${i.n} payment${i.n===1?'':'s'}</div><div class="big">${money(i.rem)} <span class="sm">left</span></div>
@@ -331,13 +365,15 @@ function render(){bump();
  const q=$('q').value.toLowerCase(),t1=$('d1').value?new Date($('d1').value+'T00:00:00').getTime():0,t2=$('d2').value?new Date($('d2').value+'T23:59:59').getTime():1e15;
  const L=S.txs.filter(t=>(!f.value||t.accountName===f.value)&&t.ts>=t1&&t.ts<=t2&&(!q||[t.accountName,t.category,t.reason,t.type].join(' ').toLowerCase().includes(q))).slice().reverse();
  $('hist').innerHTML=L.length?L.map(t=>`<tr style="${t.undone?'opacity:.45;text-decoration:line-through':''}"><td>${new Date(t.ts).toLocaleString('en-PH',{dateStyle:'medium',timeStyle:'short'})}</td><td>${esc(t.accountName)}</td><td>${esc(t.type)}</td><td>${esc(t.category||'')}</td><td class="${t.delta>=0?'pos':'neg'}">${msk()?'••••':(t.delta>=0?'+':'−')+fmt(Math.abs(t.delta))}</td><td>${msk()&&t.type!=='initial'?'••••':esc(t.reason)}</td><td>${money(t.balanceAfter)}</td><td>${['initial','removed','undo'].includes(t.type)||t.undone?'':btn('undo',t.id,'↩ Undo')}</td></tr>`).join(''):'<tr><td colspan="8" class="empty">No transactions yet.</td></tr>';
- oweUI();charts();alarmUI();ring()}
+ oweUI();recUI();otherUI();charts();alarmUI();ring()}
 ['flt','q','d1','d2','mon'].forEach(i=>$(i).oninput=render);
 function charts(){Chart.defaults.color=document.body.classList.contains('bg')?'#d5ddec':'#8d9ab3';const h=msk();
  const pd={labels:S.accounts.map(a=>a.name),datasets:[{data:S.accounts.map(a=>h?1:a.balance),backgroundColor:S.accounts.map(a=>a.color),borderColor:'#18202f',borderWidth:2}]},tip={callbacks:{label:c=>h?c.label:c.label+': '+fmt(c.raw)}};
  if(!pie)pie=new Chart($('pie'),{type:'doughnut',data:pd,options:{maintainAspectRatio:false,cutout:'62%',plugins:{legend:{position:'bottom'},tooltip:tip}}});else{pie.data=pd;pie.options.plugins.tooltip=tip;pie.update()}
- let run=0;const pts=S.txs.filter(t=>!String(t.type).startsWith('transfer')).map(t=>{run=r2(run+t.delta);return{x:new Date(t.ts).toLocaleDateString('en-PH',{month:'short',day:'numeric'}),y:h?0:run}});
- const ld={labels:pts.map(p=>p.x),datasets:[{data:pts.map(p=>p.y),borderColor:'#60a5fa',backgroundColor:'rgba(96,165,250,.15)',fill:true,tension:.3}]},lo={maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>h?'••••':fmt(c.raw)}}},scales:{y:{ticks:{callback:v=>h?'':'₱'+Number(v).toLocaleString()},grid:{color:'#2a3550'}},x:{grid:{display:false}}}};
+ const il=new Set(S.accounts.filter(a=>a.illiquid).map(a=>a.id));S.txs.forEach(t=>{if(t.illiquid)il.add(t.accountId)});
+ const sum=[0,0],at=new Map();S.txs.forEach(t=>{const g=il.has(t.accountId)?1:0;sum[g]=r2(sum[g]+t.delta);at.set(t.ts,sum.slice())});
+ const ds2=(label,i,c)=>({label,data:[...at.values()].map(v=>h?0:v[i]),borderColor:c,backgroundColor:c,tension:.3});
+ const ld={labels:[...at.keys()].map(x=>new Date(x).toLocaleDateString('en-PH',{month:'short',day:'numeric'})),datasets:[ds2('Liquid',0,'#60a5fa'),ds2('Not liquid',1,'#f59e0b')]},lo={maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>h?'••••':c.dataset.label+': '+fmt(c.raw)}}},scales:{y:{ticks:{callback:v=>h?'':'₱'+Number(v).toLocaleString()},grid:{color:'#2a3550'}},x:{grid:{display:false}}}};
  if(!line)line=new Chart($('line'),{type:'line',data:ld,options:lo});else{line.data=ld;line.options=lo;line.update()}}
 $('bCsv').onclick=()=>{if(!guard())return;const q=c=>'"'+String(c??'').replace(/"/g,'""')+'"',rows=[['Date','Account','Type','Category','Amount','Reason','Balance after'],...S.txs.map(t=>[new Date(t.ts).toISOString(),t.accountName,t.type,t.category,t.delta,t.reason,t.balanceAfter])];
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'}));a.download='finance-history.csv';a.click()};
