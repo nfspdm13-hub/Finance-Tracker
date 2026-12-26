@@ -68,7 +68,7 @@ dialog{text-shadow:none}body.bg dialog{--mu:#8d9ab3;--ln:#2a3550}
 </style></head><body>
 <div id="login"><div class="box"><h1>🔒 My Finances</h1><p class="sm">Private. Sign in with the owner's Google account.</p><button class="p" id="bLogin">Sign in with Google</button><p id="lm" class="neg sm"></p></div></div>
 <div id="app" class="w">
-<header><h1>💰 My Finances <span id="lb" class="b r" style="display:none">LOCKED</span></h1><div class="tools"><button class="ic" id="bEye"></button><button class="ic" id="bLock"></button><details id="menu"><summary class="ic" title="Settings" aria-label="Settings">⚙️</summary><div><button id="bNot">🔔 Alerts</button><button id="bBg">🖼 Background</button><button id="bAuto">⏱ Auto-lock</button><button id="bOut">Sign out</button></div></details></div></header>
+<header><h1>💰 My Finances <span id="lb" class="b r" style="display:none">LOCKED</span></h1><div class="tools"><button class="ic" id="bEye"></button><button class="ic" id="bLock"></button><details id="menu"><summary class="ic" title="Settings" aria-label="Settings">⚙️</summary><div><button id="bNot">🔔 Alerts</button><button id="bBg">🖼 Background</button><button id="bAll">⬇ Download all (CSV)</button><button id="bAuto">⏱ Auto-lock</button><button id="bOut">Sign out</button></div></details></div></header>
 <div id="alarm"></div><nav class="tabs"><button data-t="ov" class="on">Overview</button><button data-t="ln">Payments</button><button data-t="ow">Owed to me</button><button data-t="ot">Others</button><button data-t="gl">Goals</button><button data-t="sm">Summary &amp; History</button></nav>
 <div id="sub"><button data-t="ln">Loans</button><button data-t="cc">Credit cards</button><button data-t="rc">Monthly</button></div>
 
@@ -104,6 +104,7 @@ dialog{text-shadow:none}body.bg dialog{--mu:#8d9ab3;--ln:#2a3550}
 <div class="neg sm" id="bgm" style="margin-top:8px"></div>
 <div class="act"><button type="button" id="bgr">Remove</button><button type="button" id="bgx">Close</button><button type="button" class="p" id="bgs">Use link</button></div></dialog>
 <dialog id="dlg"><form id="form"><h3 id="dT" style="margin:0"></h3><div class="sm" id="dS"></div><div id="dF"></div><div class="act"><button type="button" id="dX">Cancel</button><button class="p">Save</button></div></form></dialog>
+<dialog id="cfd"><h3 id="cfT" style="margin:0"></h3><div id="cfM" style="margin-top:8px"></div><div class="act"><button type="button" id="cfn" autofocus>Cancel</button><button type="button" class="p" id="cfy"></button></div></dialog>
 <datalist id="cats"></datalist><div id="toast"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -167,6 +168,10 @@ function show(t){const pay=['ln','cc','rc'].includes(t);if(pay)payTab=t;
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.t==='ln'?payTab:b.dataset.t));
 document.querySelectorAll('#sub button').forEach(b=>b.onclick=()=>show(b.dataset.t));
 document.addEventListener('click',e=>{const m=$('menu');if(!e.target.closest('summary'))m.open=false});
+
+/* yes / no window; Cancel is focused so a stray Enter does nothing */
+function sure(msg,yes='Delete',title='Please confirm'){return new Promise(res=>{const d=$('cfd');$('cfT').textContent=title;$('cfM').textContent=msg;$('cfy').textContent=yes;
+ const done=v=>{d.close();res(v)};d.oncancel=()=>res(false);$('cfn').onclick=()=>done(false);$('cfy').onclick=()=>done(true);d.showModal()})}
 
 /* generic dialog */
 function ask(title,sub,fields){return new Promise(res=>{const d=$('dlg');$('dT').textContent=title;$('dS').textContent=sub||'';
@@ -236,15 +241,17 @@ async function bedit(id){const b=S.bills.find(x=>x.id===id),c=b&&S.cards.find(x=
  const v=await ask('Edit bill',cl(c).replace(/<[^>]*>/g,'')+(b.cutoff?' • cutoff '+fd(b.cutoff):''),[{k:'a',l:'Amount due (₱)',t:'number',v:b.amount},{k:'d',l:'Due date (leave blank for '+fd(def)+')',t:'date',v:b.due===def?'':b.due}]);if(!v)return;
  const a=num(v.a);if(!(a>0))return toast('Enter the amount due');if(a<b.paid)return toast('Amount due cannot be less than the '+fmt(b.paid)+' already paid');
  run(()=>C('finance_bills').doc(id).update({amount:a,due:v.d||def}))}
-const del=async(col,id,msg,extra)=>{if(!confirm(msg))return;const b=db.batch();b.delete(C(col).doc(id));(extra||[]).forEach(([c,i])=>b.delete(C(c).doc(i)));run(()=>b.commit())};
+const del=async(col,id,msg,extra)=>{if(!await sure(msg))return;const b=db.batch();b.delete(C(col).doc(id));(extra||[]).forEach(([c,i])=>b.delete(C(c).doc(i)));run(()=>b.commit())};
 const A={cskip,bedit,oxdel:i=>oxdel(i),oadd:i=>otx(i,1),ored:i=>otx(i,-1),odrop:i=>del('finance_accounts',i,'Delete this account and its records?'),
  lpdel:i=>del('finance_loanpay',i,'Delete this payment record? The loan balance goes back up. Money is not returned to the account.'),rpdel,opay:i=>opay(i),oedit:i=>odlg(i),odel:i=>del('finance_owed',i,'Delete this record? (Account history stays.)'),add:i=>txDlg('add',i),reduce:i=>txDlg('reduce',i),set:i=>txDlg('set',i),
- del:i=>{const a=S.accounts.find(x=>x.id===i);if(!confirm('Delete "'+a.name+'"? Its history stays.'))return;const b=db.batch();b.delete(C('finance_accounts').doc(i));
+ del:async i=>{const a=S.accounts.find(x=>x.id===i);if(!await sure('Delete "'+a.name+'"? Its history stays.'))return;const b=db.batch();b.delete(C('finance_accounts').doc(i));
   b.set(C('finance_transactions').doc(),{accountId:i,accountName:a.name,type:'removed',delta:r2(-a.balance),reason:'Account removed',category:'Removed',balanceAfter:0,ts:Date.now(),illiquid:!!a.illiquid});run(()=>b.commit())},
  lpay:i=>payDlg('loan',i),ldel:i=>del('finance_loans',i,'Delete this loan and its payment records? (Account history stays.)',S.loanpay.filter(p=>p.loanId===i).map(p=>['finance_loanpay',p.id])),
  bill:billDlg,cedit:cardDlg,liq:i=>{const a=S.accounts.find(x=>x.id===i);run(()=>C('finance_accounts').doc(i).update({illiquid:!a.illiquid}))},gedit,gdel:i=>del('finance_goals',i,'Delete this goal?'),rpay,redit:id=>recDlg(id),rdel:i=>del('finance_recur',i,'Delete this monthly payment and its records? (Account history stays.)'),ledit,undo,bpay:i=>payDlg('bill',i),bdel:i=>del('finance_bills',i,'Delete this bill record?'),
  cdel:i=>del('finance_cards',i,'Delete this card and its bills?',S.bills.filter(b=>b.cardId===i).map(b=>['finance_bills',b.id]))};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&guard())A[b.dataset.a](b.dataset.id)});
+const EDITS={ledit:'loan',cedit:'card',bedit:'bill',redit:'monthly payment',gedit:'goal',oedit:'record'};
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b||!guard())return;const{a,id}=b.dataset;
+ if(EDITS[a]&&!await sure('Edit this '+EDITS[a]+'?','Edit'))return;if(guard())A[a](id)});
 
 
 /* loan edit, recurring, undo, auto-lock, backup */
@@ -269,6 +276,24 @@ let idle;const bump=()=>{clearTimeout(idle);if(st.autoMin>0&&!st.locked&&st.pinH
 ['click','keydown','mousemove','touchstart','scroll'].forEach(e=>addEventListener(e,bump,{passive:true}));
 $('bAuto').onclick=()=>{if(!st.pinHash)return toast('Lock once first to create a PIN');if(st.locked)return toast('Unlock first');const m=prompt('Auto-lock after how many idle minutes? (0 = off)',st.autoMin||0);if(m===null)return;const n=Math.max(0,parseInt(m)||0);sref.set({autoMin:n},{merge:true});toast(n?'Auto-lock after '+n+' min':'Auto-lock off')};
 const CM={accounts:'finance_accounts',txs:'finance_transactions',loans:'finance_loans',loanpay:'finance_loanpay',cards:'finance_cards',bills:'finance_bills',recur:'finance_recur',goals:'finance_goals',owed:'finance_owed',others:'finance_accounts'};
+$('bAll').onclick=()=>{if(!guard())return;const dt=t=>t?ds(new Date(t))+' '+new Date(t).toTimeString().slice(0,5):'';
+ /* quote every cell; a leading quote mark stops spreadsheets running typed text as a formula */
+ const q=c=>{let v=String(c??'');if(typeof c==='string'&&/^[=+\-@\t\r]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'},out=[];
+ const sec=(title,head,rows)=>out.push([title],head,...rows,[]);
+ const card=id=>{const c=S.cards.find(x=>x.id===id);return c?c.bank+' •••• '+c.last4:'(deleted card)'},acc=id=>S.accounts.find(x=>x.id===id)?.name||'';
+ sec('Accounts',['Name','Type','Balance'],S.accounts.map(a=>[a.name,a.illiquid?'Not liquid':'Liquid',a.balance]));
+ sec('History',['Date','Account','Type','Category','Amount','Reason','Balance after','Undone'],S.txs.map(t=>[dt(t.ts),t.accountName,t.type,t.category,t.delta,t.reason,t.balanceAfter,t.undone?'Yes':'']));
+ sec('Loans',['Name','Total','Monthly','First due','Paid','Remaining'],S.loans.map(l=>{const i=loanInfo(l);return[l.name,l.total,l.monthly,l.start,i.paid,i.rem]}));
+ sec('Loan payments',['Loan','Paid on','Amount','From account'],S.loanpay.map(p=>[S.loans.find(l=>l.id===p.loanId)?.name||'',dt(p.ts),p.amount,p.acc]));
+ sec('Credit cards',['Card','Cutoff day','Payment window (days)','Credit limit'],S.cards.map(c=>[card(c.id),c.cutoff,c.window,c.limit||'']));
+ sec('Card bills',['Card','Cutoff','Due','Amount due','Paid'],S.bills.map(b=>[card(b.cardId),b.cutoff,b.due,b.amount,b.paid]));
+ sec('Monthly payments',['Name','Amount','Due day','Usually paid from','Last paid month'],S.recur.map(r=>[r.name,r.amount,r.day,acc(r.acc),r.last]));
+ sec('Monthly payment records',['Name','Due','Paid on','Amount','From account'],S.recur.flatMap(r=>(r.history||[]).map(h=>[r.name,h.due,dt(h.ts),h.amount,h.acc])).concat(S.txs.filter(t=>!t.recurId&&!t.undone&&t.category==='Monthly payment'&&String(t.reason).startsWith('Monthly: ')).map(t=>[t.reason.slice(9),'',dt(t.ts),-t.delta,t.accountName])));
+ sec('Savings goals',['Name','Target','Tracked account'],S.goals.map(g=>[g.name,g.target,g.acc?acc(g.acc):'All accounts']));
+ sec('Owed to me',['Name','Total','Paid','Expected date','Note'],S.owed.map(o=>[o.name,o.amount,o.paid,o.due,o.note]));
+ sec('Others accounts',['Name','Balance'],S.others.map(o=>[o.name,o.balance]));
+ sec('Others records',['Account','Date','Amount','Reason','Balance after'],S.others.flatMap(o=>(o.log||[]).map(e=>[o.name,dt(e.ts),e.delta,e.reason,e.balanceAfter])));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+out.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='finance-all-'+ds(new Date())+'.csv';a.click()};
 $('bBak').onclick=()=>{if(!guard())return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='finance-backup-'+ds(new Date())+'.json';a.click()};
 $('bRes').onclick=()=>guard()&&$('fil').click();
 $('fil').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;run(async()=>{const d=JSON.parse(await f.text()),w=[];
@@ -307,7 +332,7 @@ function recUI(){
  /* payments made before records existed are read from account history */
  const old=S.txs.filter(t=>!t.recurId&&!t.undone&&t.category==='Monthly payment'&&String(t.reason).startsWith('Monthly: ')).map(t=>({ts:t.ts,amount:-t.delta,acc:t.accountName,name:t.reason.slice(9)}));
  $('lrec').innerHTML=payRows(loan,'No loan payments recorded yet.');$('rrec').innerHTML=payRows(rec.concat(old),'No monthly payments recorded yet.')}
-async function rpdel(key){const[id,ts]=key.split('|');if(!confirm('Delete this payment record? Money is not returned to the account.'))return;const ref=C('finance_recur').doc(id);
+async function rpdel(key){const[id,ts]=key.split('|');if(!await sure('Delete this payment record? Money is not returned to the account.'))return;const ref=C('finance_recur').doc(id);
  run(()=>db.runTransaction(async t=>{const r=(await t.get(ref)).data(),h=r.history||[],gone=h.find(x=>x.ts===+ts);if(!gone)return;
   const up={history:h.filter(x=>x!==gone)};if(r.last===gone.due.slice(0,7))up.last=addM(gone.due.slice(0,8)+'01',-1).slice(0,7);t.update(ref,up)}))}
 
@@ -326,7 +351,7 @@ function otherUI(){
  $('ohist').innerHTML=L.length?L.map(e=>`<tr><td>${new Date(e.ts).toLocaleString('en-PH',{dateStyle:'medium',timeStyle:'short'})}</td><td>${esc(e.name)}</td><td class="${e.delta>=0?'pos':'neg'}">${msk()?'••••':(e.delta>=0?'+':'−')+fmt(Math.abs(e.delta))}</td><td>${msk()?'••••':esc(e.reason)}</td><td>${money(e.balanceAfter)}</td><td>${btn('oxdel',e.key,'🗑 Delete')}</td></tr>`).join(''):'<tr><td colspan="6" class="empty">No records yet.</td></tr>'}
 /* deleting a record reverses its amount and corrects the balances saved after it */
 async function oxdel(key){const[id,ts,delta,bal]=key.split('|'),match=e=>e.ts===+ts&&e.delta===+delta&&e.balanceAfter===+bal,o=S.others.find(x=>x.id===id),e=o&&(o.log||[]).find(match);if(!e)return;
- if(!confirm('Delete "'+e.reason+'" ('+(e.delta>=0?'+':'−')+fmt(Math.abs(e.delta))+') from '+o.name+'? The balance will be corrected.'))return;const ref=C('finance_accounts').doc(id);
+ if(!await sure('Delete "'+e.reason+'" ('+(e.delta>=0?'+':'−')+fmt(Math.abs(e.delta))+') from '+o.name+'? The balance will be corrected.'))return;const ref=C('finance_accounts').doc(id);
  run(()=>db.runTransaction(async t=>{const sn=await t.get(ref);if(!sn.exists)throw new Error('Account missing');const d=sn.data(),log=d.log||[],i=log.findIndex(match);if(i<0)return;
   const gone=log[i],next=log.slice(0,i).concat(log.slice(i+1).map(x=>({...x,balanceAfter:r2(x.balanceAfter-gone.delta)}))),nb=r2(d.balance-gone.delta);
   if(nb<0||next.some(x=>x.balanceAfter<0))throw new Error('This would make the balance negative. Delete the later deduction first.');t.update(ref,{balance:nb,log:next})}))}
