@@ -226,9 +226,10 @@ async function cardDlg(id){const c=typeof id==='string'?S.cards.find(x=>x.id===i
  const cu=parseInt(v.c),w=parseInt(v.w);if(!v.b||!/^\d{4}$/.test(v.l)||!(cu>=1&&cu<=31)||!(w>=0&&w<=90))return toast('Enter the bank, 4 digits, a cutoff day (1-31) and window days (0-90)');
  const o={bank:v.b,last4:v.l,cutoff:cu,window:w,limit:v.m?Math.max(0,num(v.m)||0):0};run(()=>c?C('finance_cards').doc(id).update(o):C('finance_cards').add({...o,createdAt:Date.now()}))}
 async function billDlg(id){const c=S.cards.find(x=>x.id===id);if(!c)return;if(!c.cutoff)return toast('Edit this card first to set its cutoff day and payment window');
- const v=await ask('Add bill',cl(c).replace(/<[^>]*>/g,'')+' • due = cutoff + '+c.window+' days',[{k:'c',l:'Statement cutoff date',t:'date',v:lastCut(c)},{k:'a',l:'Amount due (₱)',t:'number'},{k:'d',l:'Due date (leave blank to calculate)',t:'date'}]);if(!v)return;
- const a=num(v.a);if(!(a>0)||!v.c)return toast('Enter the cutoff date and amount');
- run(()=>C('finance_bills').add({cardId:id,amount:a,paid:0,cutoff:v.c,due:v.d||dueOf(v.c,c.window),createdAt:Date.now()}))}
+ const cut=lastCut(c),due=dueOf(cut,c.window);if(S.bills.some(b=>b.cardId===id&&b.cutoff===cut)&&!confirm('A bill for the '+fd(cut)+' statement is already recorded. Add another?'))return;
+ const v=await ask('Add bill',cl(c).replace(/<[^>]*>/g,'')+' • cutoff '+fd(cut)+' • due '+fd(due),[{k:'a',l:'Amount due (₱)',t:'number'}]);if(!v)return;
+ const a=num(v.a);if(!(a>0))return toast('Enter the amount due');
+ run(()=>C('finance_bills').add({cardId:id,amount:a,paid:0,cutoff:cut,due,createdAt:Date.now()}))}
 const del=async(col,id,msg,extra)=>{if(!confirm(msg))return;const b=db.batch();b.delete(C(col).doc(id));(extra||[]).forEach(([c,i])=>b.delete(C(c).doc(i)));run(()=>b.commit())};
 const A={cskip,oxdel:i=>oxdel(i),oadd:i=>otx(i,1),ored:i=>otx(i,-1),odrop:i=>del('finance_accounts',i,'Delete this account and its records?'),
  lpdel:i=>del('finance_loanpay',i,'Delete this payment record? The loan balance goes back up. Money is not returned to the account.'),rpdel,opay:i=>opay(i),oedit:i=>odlg(i),odel:i=>del('finance_owed',i,'Delete this record? (Account history stays.)'),add:i=>txDlg('add',i),reduce:i=>txDlg('reduce',i),set:i=>txDlg('set',i),
